@@ -1,8 +1,11 @@
 export function StackForm({
   defaultValue,
+  error = false,
   className,
 }: {
   defaultValue?: string;
+  /** Show that the last thing entered couldn't be read. */
+  error?: boolean;
   className?: string;
 }) {
   return (
@@ -20,7 +23,7 @@ export function StackForm({
           Go
         </button>
       </form>
-      {defaultValue && (
+      {error && (
         <p className="mt-2 text-sm text-red-600 dark:text-red-400">
           Couldn&apos;t read that. Try a PR URL, a stack URL, or <code>owner/repo#123</code>.
         </p>

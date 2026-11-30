@@ -1,9 +1,8 @@
-import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MissingTarget } from "@/app/missing-target";
-import { diagnose, exists } from "@/lib/diagnose";
-import { GitHubError, getPull } from "@/lib/github";
+import { StackForm } from "@/app/stack-form";
+import { diagnose, findPull } from "@/lib/diagnose";
 
 type Props = PageProps<"/[owner]/[repo]/pull/[number]">;
 
@@ -11,10 +10,9 @@ type Props = PageProps<"/[owner]/[repo]/pull/[number]">;
 // a stack redirect.
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { owner, repo, number } = await props.params;
-  const n = Number(number);
-  const found = Number.isInteger(n) && n > 0 && (await exists(() => getPull(owner, repo, n)));
+  const pr = await findPull(owner, repo, number);
   return {
-    title: found ? `#${n} · ${owner}/${repo}` : "Pull request not found",
+    title: pr ? `#${pr.number} · ${owner}/${repo}` : "Pull request not found",
     robots: { index: false },
   };
 }
@@ -23,14 +21,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 // and land on the stack that PR belongs to.
 export default async function PullRedirect(props: Props) {
   const { owner, repo, number } = await props.params;
-  const n = Number(number);
+  const pr = await findPull(owner, repo, number);
 
-  let pr;
-  try {
-    if (!Number.isInteger(n) || n <= 0) throw new GitHubError(404, "Invalid pull request number");
-    pr = await getPull(owner, repo, n);
-  } catch (e) {
-    if (!(e instanceof GitHubError && e.status === 404)) throw e;
+  if (!pr) {
     return (
       <MissingTarget
         kind="pull"
@@ -45,17 +38,17 @@ export default async function PullRedirect(props: Props) {
   if (pr.stack) redirect(`/${owner}/${repo}/stacks/${pr.stack.number}`);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10">
-      <h1 className="text-2xl font-semibold">Not part of a stack</h1>
+    <main className="mx-auto flex w-full min-h-full flex-col grow justify-center">
+      <h1 className="text-3xl font-semibold">Not part of a stack</h1>
       <p className="mt-2 text-secondary">
         <a href={pr.html_url} className="underline">
           {owner}/{repo}#{pr.number}
         </a>{" "}
         isn&apos;t in a stack.
       </p>
-      <Link href="/" className="mt-6 inline-block text-sm underline">
-        Try another pull request
-      </Link>
+
+      <p className="mt-8 text-secondary">Try another:</p>
+      <StackForm className="mt-2" />
     </main>
   );
 }

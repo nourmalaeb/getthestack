@@ -1,14 +1,22 @@
 import type { Diagnosis, Kind, PartStatus } from "@/lib/diagnose";
 import { StackForm } from "./stack-form";
 
-type Props = { kind: Kind; owner: string; repo: string; number: string; diagnosis: Diagnosis };
+type Props = {
+  kind: Kind;
+  owner: string;
+  repo: string;
+  number: string;
+  diagnosis: Diagnosis;
+  /** For a stack: known that no pull request has this number either. */
+  noPullEither?: boolean;
+};
 
 /**
  * Shown in place of a stack or pull request that wasn't found: which of
  * owner, repo and number is wrong, and a box to try another.
  */
-export function MissingTarget({ kind, owner, repo, number, diagnosis }: Props) {
-  const noun = kind === "pull" ? "pull request" : "stack";
+export function MissingTarget(props: Props) {
+  const { kind, owner, repo, number, diagnosis } = props;
   const rows: { label: string; value: string; status: PartStatus; note?: string }[] = [
     {
       label: "Owner",
@@ -40,7 +48,7 @@ export function MissingTarget({ kind, owner, repo, number, diagnosis }: Props) {
       <h1 className="text-3xl font-semibold">
         {kind === "pull" ? "Pull request" : "Stack"} not found
       </h1>
-      <p className="mt-2 text-secondary">{summary(kind, owner, repo, number, diagnosis, noun)}</p>
+      <p className="mt-2 text-secondary">{summary(props)}</p>
 
       <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {rows.map(({ label, value, status, note }) => (
@@ -65,23 +73,19 @@ export function MissingTarget({ kind, owner, repo, number, diagnosis }: Props) {
   );
 }
 
-function summary(
-  kind: Kind,
-  owner: string,
-  repo: string,
-  number: string,
-  d: Diagnosis,
-  noun: string,
-) {
+function summary({ kind, owner, repo, number, diagnosis: d, noPullEither }: Props) {
   if (d.owner === "missing") return `There's no GitHub user or organization called ${owner}.`;
   if (d.repo === "missing") {
     return `${owner} has no public repo called ${repo}. If it's private, that isn't supported yet.`;
   }
   if (d.repo === "private") return `${owner}/${repo} is private. Private repos aren't supported yet.`;
-  if (kind === "stacks") {
-    return `${owner}/${repo} has no stack #${number}, and no pull request with that number either.`;
+  if (d.number === "missing") {
+    if (kind === "pull") return `${owner}/${repo} has no pull request #${number}.`;
+    return noPullEither
+      ? `${owner}/${repo} has no stack #${number}, and no pull request with that number either.`
+      : `${owner}/${repo} has no stack #${number}.`;
   }
-  return `${owner}/${repo} has no ${noun} #${number}.`;
+  return `GitHub couldn't say which part is wrong right now. Try again in a minute.`;
 }
 
 function StatusIcon({ status }: { status: PartStatus }) {

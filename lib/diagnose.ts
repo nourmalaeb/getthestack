@@ -1,45 +1,58 @@
 import "server-only";
-import { GitHubError, getRepo, getUser, isValidOwner } from "./github";
+import { cache } from "react";
+import { GitHubError, getPull, getRepo, getUser, isValidOwner } from "./github";
 
 export type Kind = "pull" | "stacks";
 
-/** "unchecked" when an earlier part already failed. */
+/** "unchecked" when an earlier part already failed or GitHub couldn't say. */
 export type PartStatus = "ok" | "missing" | "private" | "unchecked";
 
 export type Diagnosis = { owner: PartStatus; repo: PartStatus; number: PartStatus };
 
-/** Whether a GitHub lookup succeeds; false on 404, other errors propagate. */
-export async function exists(lookup: () => Promise<unknown>) {
-  try {
-    await lookup();
-    return true;
-  } catch (e) {
-    if (e instanceof GitHubError && e.status === 404) return false;
-    throw e;
-  }
+function isNotFound(e: unknown) {
+  return e instanceof GitHubError && e.status === 404;
 }
 
 /**
- * Works out which part of owner/repo/number is wrong, for a stack or pull
- * request that wasn't found. Parts after the first failure are unchecked.
+ * A pull request, or null if there's no such one. Cached per request, so
+ * metadata and page share one lookup. Other errors propagate.
  */
-export async function diagnose(owner: string, repo: string): Promise<Diagnosis> {
-  // Usually only the number is wrong, so check the repo first: one call.
-  let found;
+export const findPull = cache(async (owner: string, repo: string, number: string) => {
+  const n = Number(number);
+  if (!Number.isInteger(n) || n <= 0) return null;
   try {
-    found = await getRepo(owner, repo);
+    return await getPull(owner, repo, n);
   } catch (e) {
-    if (!(e instanceof GitHubError && e.status === 404)) throw e;
+    if (isNotFound(e)) return null;
+    throw e;
   }
-  if (found) {
+});
+
+/**
+ * Works out which part of owner/repo/number is wrong, for a stack or pull
+ * request that wasn't found. Parts after the first failure are unchecked, as
+ * are parts GitHub couldn't answer for (e.g. rate limited): this only explains
+ * a miss, so it never fails the page.
+ */
+export const diagnose = cache(async (owner: string, repo: string): Promise<Diagnosis> => {
+  // Usually only the number is wrong, so check the repo first: one call.
+  try {
+    const found = await getRepo(owner, repo);
     return found.private
       ? { owner: "ok", repo: "private", number: "unchecked" }
       : { owner: "ok", repo: "ok", number: "missing" };
+  } catch (e) {
+    if (!isNotFound(e)) return { owner: "unchecked", repo: "unchecked", number: "unchecked" };
   }
 
-  const ownerFound = isValidOwner(owner) && (await exists(() => getUser(owner)));
-  return ownerFound
-    ? // GitHub 404s private repos it can't see, so this may be one.
-      { owner: "ok", repo: "missing", number: "unchecked" }
-    : { owner: "missing", repo: "unchecked", number: "unchecked" };
-}
+  // GitHub 404s private repos it can't see, so "missing" may mean private.
+  if (!isValidOwner(owner)) return { owner: "missing", repo: "unchecked", number: "unchecked" };
+  try {
+    await getUser(owner);
+    return { owner: "ok", repo: "missing", number: "unchecked" };
+  } catch (e) {
+    return isNotFound(e)
+      ? { owner: "missing", repo: "unchecked", number: "unchecked" }
+      : { owner: "unchecked", repo: "missing", number: "unchecked" };
+  }
+});

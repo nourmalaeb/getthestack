@@ -1,23 +1,31 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { MissingTarget } from "@/app/missing-target";
-import { diagnose, exists } from "@/lib/diagnose";
-import { GitHubError, getPull, type PullRequest, type Stack } from "@/lib/github";
+import { diagnose, findPull } from "@/lib/diagnose";
+import { GitHubError, type PullRequest, type Stack } from "@/lib/github";
 import { loadStack, stackLines } from "@/lib/stack";
 import { CopyButton } from "./copy-button";
 import { ReverseButton, StackList } from "./stack-order";
 
 type Props = PageProps<"/[owner]/[repo]/stacks/[number]">;
 
-/** The stack, or null when GitHub has no such stack. */
-async function load(props: Props) {
-  const { owner, repo, number } = await props.params;
+/**
+ * The stack, or null when GitHub has no such stack. Cached per request, so
+ * metadata and page share one lookup.
+ */
+const loadCached = cache(async (owner: string, repo: string, number: string) => {
   try {
     return await loadStack(owner, repo, number);
   } catch (e) {
     if (e instanceof GitHubError && e.status === 404) return null;
     throw e;
   }
+});
+
+async function load(props: Props) {
+  const { owner, repo, number } = await props.params;
+  return loadCached(owner, repo, number);
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
@@ -127,10 +135,19 @@ export default async function StackPage(props: Props) {
 
 async function Missing({ owner, repo, number }: { owner: string; repo: string; number: string }) {
   // A pull request number in a stack URL: the pull request page forwards to
-  // its stack, or says it isn't in one.
-  const n = Number(number);
-  if (Number.isInteger(n) && n > 0 && (await exists(() => getPull(owner, repo, n)))) {
-    redirect(`/${owner}/${repo}/pull/${n}`);
+  // its stack, or says it isn't in one. Only an explanation, so a GitHub
+  // error here just skips it.
+  let pr;
+  try {
+    pr = await findPull(owner, repo, number);
+  } catch (e) {
+    if (!(e instanceof GitHubError)) throw e;
+  }
+  // If the pull request is in this very stack, the stack failed to load for
+  // another reason (e.g. one of its pull requests is gone), and the pull
+  // request page would send the reader straight back here.
+  if (pr && pr.stack?.number !== pr.number) {
+    redirect(`/${owner}/${repo}/pull/${pr.number}`);
   }
   return (
     <MissingTarget
@@ -139,6 +156,7 @@ async function Missing({ owner, repo, number }: { owner: string; repo: string; n
       repo={repo}
       number={number}
       diagnosis={await diagnose(owner, repo)}
+      noPullEither={pr === null}
     />
   );
 }

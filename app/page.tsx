@@ -11,7 +11,10 @@ export default async function Home(props: PageProps<"/">) {
         <code className="font-mono">github.com</code> for this site in the URL.
       </p>
 
-      <StackForm defaultValue={typeof error === "string" ? error : undefined} />
+      <StackForm
+        defaultValue={typeof error === "string" ? error : undefined}
+        error={Boolean(error)}
+      />
     </main>
   );
 }
