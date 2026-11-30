@@ -145,11 +145,10 @@ export async function getStack(owner: string, repo: string, number: number) {
   assertRepo(owner, repo);
   // The stack API doesn't say whether the repo is private, so check the repo
   // too. Otherwise a private repo's stacks would show, or at least be
-  // confirmed to exist.
-  const [stack] = await Promise.all([
-    gh<Stack>(`/repos/${owner}/${repo}/stacks/${number}`),
-    getRepo(owner, repo),
-  ]);
+  // confirmed to exist. One after the other, so a missing stack is a plain
+  // 404 and never depends on the repo call (e.g. when that's rate limited).
+  const stack = await gh<Stack>(`/repos/${owner}/${repo}/stacks/${number}`);
+  await getRepo(owner, repo);
   return stack;
 }
 

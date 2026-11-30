@@ -168,8 +168,9 @@ async function Missing({
 
   // GitHub has no such stack. If it has a pull request with this number,
   // that's probably what was meant: its page forwards to its stack, or says
-  // it isn't in one. It can't send the reader back here, since this stack
-  // doesn't exist.
+  // it isn't in one. Unless that pull request claims to be in this very
+  // stack (e.g. a cached copy from before the stack was deleted): the pull
+  // request page would send the reader straight back here.
   let pr;
   try {
     pr = await findPull(owner, repo, number);
@@ -177,7 +178,7 @@ async function Missing({
     if (!(e instanceof GitHubError)) throw e;
     if (e.retryAfter) return <MissingTarget {...props} diagnosis={uncheckedAfter(e)} />;
   }
-  if (pr) redirect(`/${owner}/${repo}/pull/${pr.number}`);
+  if (pr && pr.stack?.number !== pr.number) redirect(`/${owner}/${repo}/pull/${pr.number}`);
 
   return (
     <MissingTarget {...props} diagnosis={await diagnose(owner, repo)} noPullEither={pr === null} />

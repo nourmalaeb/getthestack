@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 
 function decode(s: string) {
   try {
@@ -10,11 +10,24 @@ function decode(s: string) {
   }
 }
 
-// not-found.tsx gets no props, so read what was asked for from the URL.
+const noop = () => () => {};
+
+// not-found.tsx gets no props, so read what was asked for from the URL. Only
+// in the browser: unmatched URLs are served a prerendered page, where the
+// server's path is "/_not-found".
 export function AttemptedTarget() {
+  const pathname = useSyncExternalStore(
+    noop,
+    () => window.location.pathname,
+    () => null,
+  );
   return (
-    <p className="mt-6 text-sm text-secondary">
-      You asked for <code className="font-mono">{decode(usePathname())}</code>.
+    <p className="mt-6 min-h-5 text-sm text-secondary">
+      {pathname && (
+        <>
+          You asked for <code className="font-mono">{decode(pathname)}</code>.
+        </>
+      )}
     </p>
   );
 }

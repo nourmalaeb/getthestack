@@ -66,8 +66,10 @@ export const diagnose = cache(async (owner: string, repo: string): Promise<Diagn
     await getUser(owner);
     return { owner: "ok", repo: "missing", number: "unchecked" };
   } catch (e) {
+    // If GitHub couldn't say whether the owner exists, saying the repo is
+    // missing would imply the owner exists.
     return isNotFound(e)
       ? { owner: "missing", repo: "unchecked", number: "unchecked" }
-      : { ...uncheckedAfter(e), repo: "missing" };
+      : uncheckedAfter(e);
   }
 });
