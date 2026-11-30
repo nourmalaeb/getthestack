@@ -2,17 +2,34 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MissingTarget } from "@/app/missing-target";
 import { StackForm } from "@/app/stack-form";
-import { diagnose, findPull } from "@/lib/diagnose";
+import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
+import { GitHubError } from "@/lib/github";
 
 type Props = PageProps<"/[owner]/[repo]/pull/[number]">;
+
+/** The pull request, null if there's none, or the rate limit that stopped
+ * the lookup. Other errors propagate to the error page. */
+async function lookup(props: Props) {
+  const { owner, repo, number } = await props.params;
+  try {
+    return { pr: await findPull(owner, repo, number) };
+  } catch (e) {
+    if (e instanceof GitHubError && e.retryAfter) return { pr: null, rateLimited: e };
+    throw e;
+  }
+}
 
 // Only rendered when the pull request is missing or not in a stack; ones in
 // a stack redirect.
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { owner, repo, number } = await props.params;
-  const pr = await findPull(owner, repo, number);
+  const { owner, repo } = await props.params;
+  const { pr, rateLimited } = await lookup(props);
   return {
-    title: pr ? `#${pr.number} · ${owner}/${repo}` : "Pull request not found",
+    title: pr
+      ? `#${pr.number} · ${owner}/${repo}`
+      : rateLimited
+        ? "Couldn't check pull request"
+        : "Pull request not found",
     robots: { index: false },
   };
 }
@@ -21,7 +38,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 // and land on the stack that PR belongs to.
 export default async function PullRedirect(props: Props) {
   const { owner, repo, number } = await props.params;
-  const pr = await findPull(owner, repo, number);
+  const { pr, rateLimited } = await lookup(props);
 
   if (!pr) {
     return (
@@ -30,7 +47,7 @@ export default async function PullRedirect(props: Props) {
         owner={owner}
         repo={repo}
         number={number}
-        diagnosis={await diagnose(owner, repo)}
+        diagnosis={rateLimited ? uncheckedAfter(rateLimited) : await diagnose(owner, repo)}
       />
     );
   }

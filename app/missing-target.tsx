@@ -11,6 +11,8 @@ type Props = {
   noPullEither?: boolean;
   /** For a stack GitHub has: the pull request in it that couldn't be loaded. */
   missingPull?: number;
+  /** For a missing stack: a pull request with the same number, to link to. */
+  pullInstead?: number;
 };
 
 /**
@@ -18,7 +20,12 @@ type Props = {
  * owner, repo and number is wrong, and a box to try another.
  */
 export function MissingTarget(props: Props) {
-  const { kind, owner, repo, number, diagnosis } = props;
+  const { kind, owner, repo, number, diagnosis, pullInstead } = props;
+  const noun = kind === "pull" ? "pull request" : "stack";
+  const nothingChecked =
+    diagnosis.owner === "unchecked" &&
+    diagnosis.repo === "unchecked" &&
+    diagnosis.number === "unchecked";
   const rows: { label: string; value: string; status: PartStatus; note?: string }[] = [
     {
       label: "Owner",
@@ -46,9 +53,18 @@ export function MissingTarget(props: Props) {
       <h1 className="text-3xl font-semibold">
         {props.missingPull
           ? "Couldn't load this stack"
-          : `${kind === "pull" ? "Pull request" : "Stack"} not found`}
+          : nothingChecked
+            ? `Couldn't check this ${noun}`
+            : `${kind === "pull" ? "Pull request" : "Stack"} not found`}
       </h1>
       <p className="mt-2 text-secondary">{summary(props)}</p>
+      {pullInstead && (
+        <p className="mt-2">
+          <a href={`/${owner}/${repo}/pull/${pullInstead}`} className="underline">
+            Did you mean pull request #{pullInstead}?
+          </a>
+        </p>
+      )}
 
       <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         {rows.map(({ label, value, status, note }) => (
@@ -73,7 +89,8 @@ export function MissingTarget(props: Props) {
   );
 }
 
-function summary({ kind, owner, repo, number, diagnosis: d, noPullEither, missingPull }: Props) {
+function summary(props: Props) {
+  const { kind, owner, repo, number, diagnosis: d, noPullEither, missingPull } = props;
   if (missingPull) {
     return `Stack #${number} exists, but pull request #${missingPull} in it couldn't be loaded. It may have been deleted.`;
   }
@@ -83,6 +100,9 @@ function summary({ kind, owner, repo, number, diagnosis: d, noPullEither, missin
   }
   if (d.number === "missing") {
     if (kind === "pull") return `${owner}/${repo} has no pull request #${number}.`;
+    if (props.pullInstead) {
+      return `${owner}/${repo} has no stack #${number}, but it has a pull request with that number.`;
+    }
     return noPullEither
       ? `${owner}/${repo} has no stack #${number}, and no pull request with that number either.`
       : `${owner}/${repo} has no stack #${number}.`;

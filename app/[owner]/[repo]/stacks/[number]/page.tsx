@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { cache } from "react";
 import { MissingTarget } from "@/app/missing-target";
 import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
@@ -167,10 +166,9 @@ async function Missing({
   }
 
   // GitHub has no such stack. If it has a pull request with this number,
-  // that's probably what was meant: its page forwards to its stack, or says
-  // it isn't in one. Unless that pull request claims to be in this very
-  // stack (e.g. a cached copy from before the stack was deleted): the pull
-  // request page would send the reader straight back here.
+  // that's probably what was meant, so offer a link to it. A link, not a
+  // redirect: with cached data, pull request and stack pages could otherwise
+  // send the reader around in circles.
   let pr;
   try {
     pr = await findPull(owner, repo, number);
@@ -178,10 +176,17 @@ async function Missing({
     if (!(e instanceof GitHubError)) throw e;
     if (e.retryAfter) return <MissingTarget {...props} diagnosis={uncheckedAfter(e)} />;
   }
-  if (pr && pr.stack?.number !== pr.number) redirect(`/${owner}/${repo}/pull/${pr.number}`);
+  // Unless it claims to be in this very stack (a cached copy from before the
+  // stack was deleted): its page would send the reader straight back here.
+  const pullInstead = pr && pr.stack?.number !== pr.number ? pr.number : undefined;
 
   return (
-    <MissingTarget {...props} diagnosis={await diagnose(owner, repo)} noPullEither={pr === null} />
+    <MissingTarget
+      {...props}
+      diagnosis={await diagnose(owner, repo)}
+      noPullEither={pr === null}
+      pullInstead={pullInstead}
+    />
   );
 }
 

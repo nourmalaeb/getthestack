@@ -144,12 +144,11 @@ export async function getRepo(owner: string, repo: string) {
 export async function getStack(owner: string, repo: string, number: number) {
   assertRepo(owner, repo);
   // The stack API doesn't say whether the repo is private, so check the repo
-  // too. Otherwise a private repo's stacks would show, or at least be
-  // confirmed to exist. One after the other, so a missing stack is a plain
-  // 404 and never depends on the repo call (e.g. when that's rate limited).
-  const stack = await gh<Stack>(`/repos/${owner}/${repo}/stacks/${number}`);
+  // first. A private repo then fails exactly like a missing one, before
+  // anything about its stacks is asked, and a failed repo call (e.g. rate
+  // limited) fails the same way whether or not the stack exists.
   await getRepo(owner, repo);
-  return stack;
+  return gh<Stack>(`/repos/${owner}/${repo}/stacks/${number}`);
 }
 
 // The compare API lists at most this many files, with no marker when it stops.

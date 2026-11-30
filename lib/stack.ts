@@ -89,7 +89,10 @@ export function errorResponse(e: unknown, format: "text" | "json" = "text") {
   let status = 502;
   let message = e.message;
   const headers: Record<string, string> = {};
-  if (e.status === 404) {
+  if (e instanceof StackPullMissing) {
+    status = 404;
+    message = `Pull request #${e.pull} in the stack not found`;
+  } else if (e.status === 404) {
     status = 404;
     message = "Stack not found";
   } else if (e.retryAfter) {
