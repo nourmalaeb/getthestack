@@ -1,11 +1,15 @@
 export function StackForm({
   defaultValue,
   error = false,
+  autoFocus = false,
   className,
 }: {
   defaultValue?: string;
   /** Show that the last thing entered couldn't be read. */
   error?: boolean;
+  /** Only where the input is the page's point: elsewhere it opens phone
+   * keyboards over the page and skips screen readers past the heading. */
+  autoFocus?: boolean;
   className?: string;
 }) {
   return (
@@ -14,7 +18,7 @@ export function StackForm({
         <input
           name="q"
           required
-          autoFocus
+          autoFocus={autoFocus}
           placeholder="https://github.com/owner/repo/pull/123"
           defaultValue={defaultValue}
           className="min-w-0 flex-1 rounded-md border border-neutral-300 bg-transparent px-3 py-2 font-mono text-sm outline-none focus:border-neutral-500 dark:border-neutral-700"

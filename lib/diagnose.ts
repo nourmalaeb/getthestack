@@ -7,7 +7,23 @@ export type Kind = "pull" | "stacks";
 /** "unchecked" when an earlier part already failed or GitHub couldn't say. */
 export type PartStatus = "ok" | "missing" | "private" | "unchecked";
 
-export type Diagnosis = { owner: PartStatus; repo: PartStatus; number: PartStatus };
+export type Diagnosis = {
+  owner: PartStatus;
+  repo: PartStatus;
+  number: PartStatus;
+  /** Seconds until GitHub's rate limit resets, when that stopped a check. */
+  retryAfter?: number;
+};
+
+/** Nothing could be checked because GitHub failed with `e`. */
+export function uncheckedAfter(e: unknown): Diagnosis {
+  return {
+    owner: "unchecked",
+    repo: "unchecked",
+    number: "unchecked",
+    retryAfter: e instanceof GitHubError ? e.retryAfter : undefined,
+  };
+}
 
 function isNotFound(e: unknown) {
   return e instanceof GitHubError && e.status === 404;
@@ -42,7 +58,7 @@ export const diagnose = cache(async (owner: string, repo: string): Promise<Diagn
       ? { owner: "ok", repo: "private", number: "unchecked" }
       : { owner: "ok", repo: "ok", number: "missing" };
   } catch (e) {
-    if (!isNotFound(e)) return { owner: "unchecked", repo: "unchecked", number: "unchecked" };
+    if (!isNotFound(e)) return uncheckedAfter(e);
   }
 
   // GitHub 404s private repos it can't see, so "missing" may mean private.
@@ -53,6 +69,6 @@ export const diagnose = cache(async (owner: string, repo: string): Promise<Diagn
   } catch (e) {
     return isNotFound(e)
       ? { owner: "missing", repo: "unchecked", number: "unchecked" }
-      : { owner: "unchecked", repo: "missing", number: "unchecked" };
+      : { ...uncheckedAfter(e), repo: "missing" };
   }
 });

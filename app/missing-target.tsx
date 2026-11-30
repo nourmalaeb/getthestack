@@ -9,6 +9,8 @@ type Props = {
   diagnosis: Diagnosis;
   /** For a stack: known that no pull request has this number either. */
   noPullEither?: boolean;
+  /** For a stack GitHub has: the pull request in it that couldn't be loaded. */
+  missingPull?: number;
 };
 
 /**
@@ -46,7 +48,9 @@ export function MissingTarget(props: Props) {
   return (
     <main className="mx-auto flex w-full min-h-full flex-col grow justify-center">
       <h1 className="text-3xl font-semibold">
-        {kind === "pull" ? "Pull request" : "Stack"} not found
+        {props.missingPull
+          ? "Couldn't load this stack"
+          : `${kind === "pull" ? "Pull request" : "Stack"} not found`}
       </h1>
       <p className="mt-2 text-secondary">{summary(props)}</p>
 
@@ -73,7 +77,10 @@ export function MissingTarget(props: Props) {
   );
 }
 
-function summary({ kind, owner, repo, number, diagnosis: d, noPullEither }: Props) {
+function summary({ kind, owner, repo, number, diagnosis: d, noPullEither, missingPull }: Props) {
+  if (missingPull) {
+    return `Stack #${number} exists, but pull request #${missingPull} in it couldn't be loaded. It may have been deleted.`;
+  }
   if (d.owner === "missing") return `There's no GitHub user or organization called ${owner}.`;
   if (d.repo === "missing") {
     return `${owner} has no public repo called ${repo}. If it's private, that isn't supported yet.`;
@@ -85,7 +92,16 @@ function summary({ kind, owner, repo, number, diagnosis: d, noPullEither }: Prop
       ? `${owner}/${repo} has no stack #${number}, and no pull request with that number either.`
       : `${owner}/${repo} has no stack #${number}.`;
   }
+  if (d.retryAfter) {
+    return `GitHub is rate limiting this site, so it couldn't check which part is wrong. Try again in ${duration(d.retryAfter)}.`;
+  }
   return `GitHub couldn't say which part is wrong right now. Try again in a minute.`;
+}
+
+function duration(seconds: number) {
+  if (seconds < 90) return `${seconds} second${seconds === 1 ? "" : "s"}`;
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes} minutes`;
 }
 
 function StatusIcon({ status }: { status: PartStatus }) {

@@ -1,6 +1,16 @@
 import "server-only";
 import { compareLines, GitHubError, getPull, getStack, type PullRequest } from "@/lib/github";
 
+/**
+ * GitHub has the stack, but a pull request in it 404s (e.g. deleted, or the
+ * repo is private). Still a 404, so the API routes treat it as not found.
+ */
+export class StackPullMissing extends GitHubError {
+  constructor(public pull: number) {
+    super(404, `Pull request #${pull} in the stack not found`);
+  }
+}
+
 /** Loads a stack and its pull requests, ordered bottom (closest to base) to top. */
 export async function loadStack(owner: string, repo: string, number: string) {
   const n = Number(number);
@@ -10,7 +20,12 @@ export async function loadStack(owner: string, repo: string, number: string) {
 
   const stack = await getStack(owner, repo, n);
   const pulls = await Promise.all(
-    stack.pull_requests.map((pr) => getPull(owner, repo, pr.number)),
+    stack.pull_requests.map((pr) =>
+      getPull(owner, repo, pr.number).catch((e) => {
+        if (e instanceof GitHubError && e.status === 404) throw new StackPullMissing(pr.number);
+        throw e;
+      }),
+    ),
   );
   return { owner, repo, stack, pulls };
 }

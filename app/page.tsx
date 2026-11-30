@@ -14,6 +14,7 @@ export default async function Home(props: PageProps<"/">) {
       <StackForm
         defaultValue={typeof error === "string" ? error : undefined}
         error={Boolean(error)}
+        autoFocus
       />
     </main>
   );

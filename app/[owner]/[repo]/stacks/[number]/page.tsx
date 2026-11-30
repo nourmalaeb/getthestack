@@ -2,26 +2,30 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { MissingTarget } from "@/app/missing-target";
-import { diagnose, findPull } from "@/lib/diagnose";
+import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
 import { GitHubError, type PullRequest, type Stack } from "@/lib/github";
-import { loadStack, stackLines } from "@/lib/stack";
+import { type LoadedStack, loadStack, StackPullMissing, stackLines } from "@/lib/stack";
 import { CopyButton } from "./copy-button";
 import { ReverseButton, StackList } from "./stack-order";
 
 type Props = PageProps<"/[owner]/[repo]/stacks/[number]">;
 
-/**
- * The stack, or null when GitHub has no such stack. Cached per request, so
- * metadata and page share one lookup.
- */
-const loadCached = cache(async (owner: string, repo: string, number: string) => {
-  try {
-    return await loadStack(owner, repo, number);
-  } catch (e) {
-    if (e instanceof GitHubError && e.status === 404) return null;
-    throw e;
-  }
-});
+/** GitHub has no such stack, or has it but a pull request in it 404s. */
+type Miss = { miss: "stack" } | { miss: "pull"; pull: number };
+
+/** The stack, or why it couldn't be loaded. Cached per request, so metadata
+ * and page share one lookup. */
+const loadCached = cache(
+  async (owner: string, repo: string, number: string): Promise<LoadedStack | Miss> => {
+    try {
+      return await loadStack(owner, repo, number);
+    } catch (e) {
+      if (e instanceof StackPullMissing) return { miss: "pull", pull: e.pull };
+      if (e instanceof GitHubError && e.status === 404) return { miss: "stack" };
+      throw e;
+    }
+  },
+);
 
 async function load(props: Props) {
   const { owner, repo, number } = await props.params;
@@ -30,7 +34,12 @@ async function load(props: Props) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const loaded = await load(props);
-  if (!loaded) return { title: "Stack not found", robots: { index: false } };
+  if ("miss" in loaded) {
+    return {
+      title: loaded.miss === "pull" ? "Couldn't load stack" : "Stack not found",
+      robots: { index: false },
+    };
+  }
   const { owner, repo, stack, pulls } = loaded;
   const title = `Stack #${stack.number} · ${owner}/${repo}`;
   return {
@@ -43,7 +52,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function StackPage(props: Props) {
   const loaded = await load(props);
-  if (!loaded) return <Missing {...await props.params} />;
+  if ("miss" in loaded) return <Missing {...await props.params} miss={loaded} />;
   const { owner, repo, stack, pulls } = loaded;
   const lines = await stackLines(loaded);
   const merged = pulls.filter((p) => p.merged_at).length;
@@ -133,31 +142,47 @@ export default async function StackPage(props: Props) {
   );
 }
 
-async function Missing({ owner, repo, number }: { owner: string; repo: string; number: string }) {
-  // A pull request number in a stack URL: the pull request page forwards to
-  // its stack, or says it isn't in one. Only an explanation, so a GitHub
-  // error here just skips it.
+async function Missing({
+  owner,
+  repo,
+  number,
+  miss,
+}: {
+  owner: string;
+  repo: string;
+  number: string;
+  miss: Miss;
+}) {
+  const props = { kind: "stacks", owner, repo, number } as const;
+
+  if (miss.miss === "pull") {
+    const diagnosis = await diagnose(owner, repo);
+    // Pull requests in private repos 404 on purpose, so say that instead.
+    if (diagnosis.repo === "private") return <MissingTarget {...props} diagnosis={diagnosis} />;
+    return (
+      <MissingTarget
+        {...props}
+        diagnosis={{ owner: "ok", repo: "ok", number: "ok" }}
+        missingPull={miss.pull}
+      />
+    );
+  }
+
+  // GitHub has no such stack. If it has a pull request with this number,
+  // that's probably what was meant: its page forwards to its stack, or says
+  // it isn't in one. It can't send the reader back here, since this stack
+  // doesn't exist.
   let pr;
   try {
     pr = await findPull(owner, repo, number);
   } catch (e) {
     if (!(e instanceof GitHubError)) throw e;
+    if (e.retryAfter) return <MissingTarget {...props} diagnosis={uncheckedAfter(e)} />;
   }
-  // If the pull request is in this very stack, the stack failed to load for
-  // another reason (e.g. one of its pull requests is gone), and the pull
-  // request page would send the reader straight back here.
-  if (pr && pr.stack?.number !== pr.number) {
-    redirect(`/${owner}/${repo}/pull/${pr.number}`);
-  }
+  if (pr) redirect(`/${owner}/${repo}/pull/${pr.number}`);
+
   return (
-    <MissingTarget
-      kind="stacks"
-      owner={owner}
-      repo={repo}
-      number={number}
-      diagnosis={await diagnose(owner, repo)}
-      noPullEither={pr === null}
-    />
+    <MissingTarget {...props} diagnosis={await diagnose(owner, repo)} noPullEither={pr === null} />
   );
 }
 
