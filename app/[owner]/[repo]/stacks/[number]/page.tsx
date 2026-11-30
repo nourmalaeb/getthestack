@@ -1,24 +1,45 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { cache } from "react";
+import { MissingTarget } from "@/app/missing-target";
+import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
 import { GitHubError, type PullRequest, type Stack } from "@/lib/github";
-import { loadStack, stackLines } from "@/lib/stack";
+import { type LoadedStack, loadStack, StackPullMissing, stackLines } from "@/lib/stack";
 import { CopyButton } from "./copy-button";
 import { ReverseButton, StackList } from "./stack-order";
 
 type Props = PageProps<"/[owner]/[repo]/stacks/[number]">;
 
+/** GitHub has no such stack, or has it but a pull request in it 404s. */
+type Miss = { miss: "stack" } | { miss: "pull"; pull: number };
+
+/** The stack, or why it couldn't be loaded. Cached per request, so metadata
+ * and page share one lookup. */
+const loadCached = cache(
+  async (owner: string, repo: string, number: string): Promise<LoadedStack | Miss> => {
+    try {
+      return await loadStack(owner, repo, number);
+    } catch (e) {
+      if (e instanceof StackPullMissing) return { miss: "pull", pull: e.pull };
+      if (e instanceof GitHubError && e.status === 404) return { miss: "stack" };
+      throw e;
+    }
+  },
+);
+
 async function load(props: Props) {
   const { owner, repo, number } = await props.params;
-  try {
-    return await loadStack(owner, repo, number);
-  } catch (e) {
-    if (e instanceof GitHubError && e.status === 404) notFound();
-    throw e;
-  }
+  return loadCached(owner, repo, number);
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { owner, repo, stack, pulls } = await load(props);
+  const loaded = await load(props);
+  if ("miss" in loaded) {
+    return {
+      title: loaded.miss === "pull" ? "Couldn't load stack" : "Stack not found",
+      robots: { index: false },
+    };
+  }
+  const { owner, repo, stack, pulls } = loaded;
   const title = `Stack #${stack.number} · ${owner}/${repo}`;
   return {
     title,
@@ -30,6 +51,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function StackPage(props: Props) {
   const loaded = await load(props);
+  if ("miss" in loaded) return <Missing {...await props.params} miss={loaded} />;
   const { owner, repo, stack, pulls } = loaded;
   const lines = await stackLines(loaded);
   const merged = pulls.filter((p) => p.merged_at).length;
@@ -116,6 +138,55 @@ export default async function StackPage(props: Props) {
         }
       />
     </main>
+  );
+}
+
+async function Missing({
+  owner,
+  repo,
+  number,
+  miss,
+}: {
+  owner: string;
+  repo: string;
+  number: string;
+  miss: Miss;
+}) {
+  const props = { kind: "stacks", owner, repo, number } as const;
+
+  // Only reachable for a public repo: getStack 404s private ones.
+  if (miss.miss === "pull") {
+    return (
+      <MissingTarget
+        {...props}
+        diagnosis={{ owner: "ok", repo: "ok", number: "ok" }}
+        missingPull={miss.pull}
+      />
+    );
+  }
+
+  // GitHub has no such stack. If it has a pull request with this number,
+  // that's probably what was meant, so offer a link to it. A link, not a
+  // redirect: with cached data, pull request and stack pages could otherwise
+  // send the reader around in circles.
+  let pr;
+  try {
+    pr = await findPull(owner, repo, number);
+  } catch (e) {
+    if (!(e instanceof GitHubError)) throw e;
+    if (e.retryAfter) return <MissingTarget {...props} diagnosis={uncheckedAfter(e)} />;
+  }
+  // Unless it claims to be in this very stack (a cached copy from before the
+  // stack was deleted): its page would send the reader straight back here.
+  const pullInstead = pr && pr.stack?.number !== pr.number ? pr.number : undefined;
+
+  return (
+    <MissingTarget
+      {...props}
+      diagnosis={await diagnose(owner, repo)}
+      noPullEither={pr === null}
+      pullInstead={pullInstead}
+    />
   );
 }
 

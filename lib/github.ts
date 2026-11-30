@@ -113,14 +113,41 @@ export type PullRequest = {
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const REPO = /^[A-Za-z0-9._-]{1,100}$/;
 
+export function isValidOwner(owner: string) {
+  return OWNER.test(owner);
+}
+
 function assertRepo(owner: string, repo: string) {
   if (!OWNER.test(owner) || !REPO.test(repo) || repo === "." || repo === "..") {
     throw new GitHubError(404, "Invalid repository");
   }
 }
 
-export function getStack(owner: string, repo: string, number: number) {
+export function getUser(owner: string) {
+  if (!OWNER.test(owner)) throw new GitHubError(404, "Invalid owner");
+  // Covers organizations too.
+  return gh<{ login: string }>(`/users/${owner}`);
+}
+
+/**
+ * A public repo. Private ones throw the same 404 as a missing one: the token
+ * may be able to read them, and saying which is which would reveal that they
+ * exist.
+ */
+export async function getRepo(owner: string, repo: string) {
   assertRepo(owner, repo);
+  const found = await gh<{ full_name: string; private: boolean }>(`/repos/${owner}/${repo}`);
+  if (found.private) throw new GitHubError(404, "Not found");
+  return found;
+}
+
+export async function getStack(owner: string, repo: string, number: number) {
+  assertRepo(owner, repo);
+  // The stack API doesn't say whether the repo is private, so check the repo
+  // first. A private repo then fails exactly like a missing one, before
+  // anything about its stacks is asked, and a failed repo call (e.g. rate
+  // limited) fails the same way whether or not the stack exists.
+  await getRepo(owner, repo);
   return gh<Stack>(`/repos/${owner}/${repo}/stacks/${number}`);
 }
 

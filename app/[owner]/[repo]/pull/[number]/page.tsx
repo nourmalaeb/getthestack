@@ -1,36 +1,71 @@
-import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { GitHubError, getPull } from "@/lib/github";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { MissingTarget } from "@/app/missing-target";
+import { StackForm } from "@/app/stack-form";
+import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
+import { GitHubError } from "@/lib/github";
+
+type Props = PageProps<"/[owner]/[repo]/pull/[number]">;
+
+/** The pull request, null if there's none, or the rate limit that stopped
+ * the lookup. Other errors propagate to the error page. */
+async function lookup(props: Props) {
+  const { owner, repo, number } = await props.params;
+  try {
+    return { pr: await findPull(owner, repo, number) };
+  } catch (e) {
+    if (e instanceof GitHubError && e.retryAfter) return { pr: null, rateLimited: e };
+    throw e;
+  }
+}
+
+// Only rendered when the pull request is missing or not in a stack; ones in
+// a stack redirect.
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { owner, repo } = await props.params;
+  const { pr, rateLimited } = await lookup(props);
+  return {
+    title: pr
+      ? `#${pr.number} · ${owner}/${repo}`
+      : rateLimited
+        ? "Couldn't check pull request"
+        : "Pull request not found",
+    robots: { index: false },
+  };
+}
 
 // Mirrors github.com/{owner}/{repo}/pull/{n}: swap the domain on a PR link
 // and land on the stack that PR belongs to.
-export default async function PullRedirect(props: PageProps<"/[owner]/[repo]/pull/[number]">) {
+export default async function PullRedirect(props: Props) {
   const { owner, repo, number } = await props.params;
-  const n = Number(number);
-  if (!Number.isInteger(n) || n <= 0) notFound();
+  const { pr, rateLimited } = await lookup(props);
 
-  let pr;
-  try {
-    pr = await getPull(owner, repo, n);
-  } catch (e) {
-    if (e instanceof GitHubError && e.status === 404) notFound();
-    throw e;
+  if (!pr) {
+    return (
+      <MissingTarget
+        kind="pull"
+        owner={owner}
+        repo={repo}
+        number={number}
+        diagnosis={rateLimited ? uncheckedAfter(rateLimited) : await diagnose(owner, repo)}
+      />
+    );
   }
 
   if (pr.stack) redirect(`/${owner}/${repo}/stacks/${pr.stack.number}`);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10">
-      <h1 className="text-2xl font-semibold">Not part of a stack</h1>
+    <main className="mx-auto flex w-full min-h-full flex-col grow justify-center">
+      <h1 className="text-3xl font-semibold">Not part of a stack</h1>
       <p className="mt-2 text-secondary">
         <a href={pr.html_url} className="underline">
           {owner}/{repo}#{pr.number}
         </a>{" "}
         isn&apos;t in a stack.
       </p>
-      <Link href="/" className="mt-6 inline-block text-sm underline">
-        Try another pull request
-      </Link>
+
+      <p className="mt-8 text-secondary">Try another:</p>
+      <StackForm className="mt-2" />
     </main>
   );
 }
