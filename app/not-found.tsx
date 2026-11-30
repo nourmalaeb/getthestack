@@ -1,3 +1,4 @@
+import { AttemptedTarget } from "./attempted-target";
 import { StackForm } from "./stack-form";
 
 export default function NotFound() {
@@ -6,10 +7,12 @@ export default function NotFound() {
       <h1 className="text-3xl font-semibold">Not found</h1>
       <p className="mt-2 text-secondary">
         No such stack or pull request. It may be in a private repo, which isn&apos;t supported yet.
-        Try another:
       </p>
 
-      <StackForm />
+      <AttemptedTarget />
+
+      <p className="mt-8 text-secondary">Try another:</p>
+      <StackForm className="mt-2" />
     </main>
   );
 }

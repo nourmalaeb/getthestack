@@ -1,7 +1,13 @@
-export function StackForm({ defaultValue }: { defaultValue?: string }) {
+export function StackForm({
+  defaultValue,
+  className,
+}: {
+  defaultValue?: string;
+  className?: string;
+}) {
   return (
     <>
-      <form action="/go" className="mt-8 flex gap-2">
+      <form action="/go" className={`${className ?? "mt-8"} flex gap-2`}>
         <input
           name="q"
           required
