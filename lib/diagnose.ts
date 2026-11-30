@@ -5,7 +5,7 @@ import { GitHubError, getPull, getRepo, getUser, isValidOwner } from "./github";
 export type Kind = "pull" | "stacks";
 
 /** "unchecked" when an earlier part already failed or GitHub couldn't say. */
-export type PartStatus = "ok" | "missing" | "private" | "unchecked";
+export type PartStatus = "ok" | "missing" | "unchecked";
 
 export type Diagnosis = {
   owner: PartStatus;
@@ -52,16 +52,15 @@ export const findPull = cache(async (owner: string, repo: string, number: string
  */
 export const diagnose = cache(async (owner: string, repo: string): Promise<Diagnosis> => {
   // Usually only the number is wrong, so check the repo first: one call.
+  // getRepo 404s private repos too, so this never reveals that one exists.
   try {
-    const found = await getRepo(owner, repo);
-    return found.private
-      ? { owner: "ok", repo: "private", number: "unchecked" }
-      : { owner: "ok", repo: "ok", number: "missing" };
+    await getRepo(owner, repo);
+    return { owner: "ok", repo: "ok", number: "missing" };
   } catch (e) {
     if (!isNotFound(e)) return uncheckedAfter(e);
   }
 
-  // GitHub 404s private repos it can't see, so "missing" may mean private.
+  // "missing" may mean private: the page says so without saying which.
   if (!isValidOwner(owner)) return { owner: "missing", repo: "unchecked", number: "unchecked" };
   try {
     await getUser(owner);

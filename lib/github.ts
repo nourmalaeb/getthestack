@@ -129,14 +129,28 @@ export function getUser(owner: string) {
   return gh<{ login: string }>(`/users/${owner}`);
 }
 
-export function getRepo(owner: string, repo: string) {
+/**
+ * A public repo. Private ones throw the same 404 as a missing one: the token
+ * may be able to read them, and saying which is which would reveal that they
+ * exist.
+ */
+export async function getRepo(owner: string, repo: string) {
   assertRepo(owner, repo);
-  return gh<{ full_name: string; private: boolean }>(`/repos/${owner}/${repo}`);
+  const found = await gh<{ full_name: string; private: boolean }>(`/repos/${owner}/${repo}`);
+  if (found.private) throw new GitHubError(404, "Not found");
+  return found;
 }
 
-export function getStack(owner: string, repo: string, number: number) {
+export async function getStack(owner: string, repo: string, number: number) {
   assertRepo(owner, repo);
-  return gh<Stack>(`/repos/${owner}/${repo}/stacks/${number}`);
+  // The stack API doesn't say whether the repo is private, so check the repo
+  // too. Otherwise a private repo's stacks would show, or at least be
+  // confirmed to exist.
+  const [stack] = await Promise.all([
+    gh<Stack>(`/repos/${owner}/${repo}/stacks/${number}`),
+    getRepo(owner, repo),
+  ]);
+  return stack;
 }
 
 // The compare API lists at most this many files, with no marker when it stops.

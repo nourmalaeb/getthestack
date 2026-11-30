@@ -30,12 +30,8 @@ export function MissingTarget(props: Props) {
       label: "Repo",
       value: repo,
       status: diagnosis.repo,
-      note:
-        diagnosis.repo === "missing"
-          ? "Not found, or private"
-          : diagnosis.repo === "private"
-            ? "Private"
-            : undefined,
+      // Never just "Private": that would confirm a private repo exists.
+      note: diagnosis.repo === "missing" ? "Not found, or private" : undefined,
     },
     {
       label: kind === "pull" ? "Pull request" : "Stack",
@@ -85,7 +81,6 @@ function summary({ kind, owner, repo, number, diagnosis: d, noPullEither, missin
   if (d.repo === "missing") {
     return `${owner} has no public repo called ${repo}. If it's private, that isn't supported yet.`;
   }
-  if (d.repo === "private") return `${owner}/${repo} is private. Private repos aren't supported yet.`;
   if (d.number === "missing") {
     if (kind === "pull") return `${owner}/${repo} has no pull request #${number}.`;
     return noPullEither

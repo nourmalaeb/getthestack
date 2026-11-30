@@ -2,8 +2,8 @@ import "server-only";
 import { compareLines, GitHubError, getPull, getStack, type PullRequest } from "@/lib/github";
 
 /**
- * GitHub has the stack, but a pull request in it 404s (e.g. deleted, or the
- * repo is private). Still a 404, so the API routes treat it as not found.
+ * GitHub has the stack, in a public repo, but a pull request in it 404s
+ * (e.g. deleted). Still a 404, so the API routes treat it as not found.
  */
 export class StackPullMissing extends GitHubError {
   constructor(public pull: number) {

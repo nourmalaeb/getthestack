@@ -155,10 +155,8 @@ async function Missing({
 }) {
   const props = { kind: "stacks", owner, repo, number } as const;
 
+  // Only reachable for a public repo: getStack 404s private ones.
   if (miss.miss === "pull") {
-    const diagnosis = await diagnose(owner, repo);
-    // Pull requests in private repos 404 on purpose, so say that instead.
-    if (diagnosis.repo === "private") return <MissingTarget {...props} diagnosis={diagnosis} />;
     return (
       <MissingTarget
         {...props}
