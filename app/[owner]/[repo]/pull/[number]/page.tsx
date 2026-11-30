@@ -1,20 +1,45 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { MissingTarget } from "@/app/missing-target";
+import { diagnose, exists } from "@/lib/diagnose";
 import { GitHubError, getPull } from "@/lib/github";
+
+type Props = PageProps<"/[owner]/[repo]/pull/[number]">;
+
+// Only rendered when the pull request is missing or not in a stack; ones in
+// a stack redirect.
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { owner, repo, number } = await props.params;
+  const n = Number(number);
+  const found = Number.isInteger(n) && n > 0 && (await exists(() => getPull(owner, repo, n)));
+  return {
+    title: found ? `#${n} · ${owner}/${repo}` : "Pull request not found",
+    robots: { index: false },
+  };
+}
 
 // Mirrors github.com/{owner}/{repo}/pull/{n}: swap the domain on a PR link
 // and land on the stack that PR belongs to.
-export default async function PullRedirect(props: PageProps<"/[owner]/[repo]/pull/[number]">) {
+export default async function PullRedirect(props: Props) {
   const { owner, repo, number } = await props.params;
   const n = Number(number);
-  if (!Number.isInteger(n) || n <= 0) notFound();
 
   let pr;
   try {
+    if (!Number.isInteger(n) || n <= 0) throw new GitHubError(404, "Invalid pull request number");
     pr = await getPull(owner, repo, n);
   } catch (e) {
-    if (e instanceof GitHubError && e.status === 404) notFound();
-    throw e;
+    if (!(e instanceof GitHubError && e.status === 404)) throw e;
+    return (
+      <MissingTarget
+        kind="pull"
+        owner={owner}
+        repo={repo}
+        number={number}
+        diagnosis={await diagnose(owner, repo)}
+      />
+    );
   }
 
   if (pr.stack) redirect(`/${owner}/${repo}/stacks/${pr.stack.number}`);

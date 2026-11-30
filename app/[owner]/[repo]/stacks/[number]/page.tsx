@@ -1,24 +1,29 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { GitHubError, type PullRequest, type Stack } from "@/lib/github";
+import { redirect } from "next/navigation";
+import { MissingTarget } from "@/app/missing-target";
+import { diagnose, exists } from "@/lib/diagnose";
+import { GitHubError, getPull, type PullRequest, type Stack } from "@/lib/github";
 import { loadStack, stackLines } from "@/lib/stack";
 import { CopyButton } from "./copy-button";
 import { ReverseButton, StackList } from "./stack-order";
 
 type Props = PageProps<"/[owner]/[repo]/stacks/[number]">;
 
+/** The stack, or null when GitHub has no such stack. */
 async function load(props: Props) {
   const { owner, repo, number } = await props.params;
   try {
     return await loadStack(owner, repo, number);
   } catch (e) {
-    if (e instanceof GitHubError && e.status === 404) notFound();
+    if (e instanceof GitHubError && e.status === 404) return null;
     throw e;
   }
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { owner, repo, stack, pulls } = await load(props);
+  const loaded = await load(props);
+  if (!loaded) return { title: "Stack not found", robots: { index: false } };
+  const { owner, repo, stack, pulls } = loaded;
   const title = `Stack #${stack.number} · ${owner}/${repo}`;
   return {
     title,
@@ -30,6 +35,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function StackPage(props: Props) {
   const loaded = await load(props);
+  if (!loaded) return <Missing {...await props.params} />;
   const { owner, repo, stack, pulls } = loaded;
   const lines = await stackLines(loaded);
   const merged = pulls.filter((p) => p.merged_at).length;
@@ -116,6 +122,24 @@ export default async function StackPage(props: Props) {
         }
       />
     </main>
+  );
+}
+
+async function Missing({ owner, repo, number }: { owner: string; repo: string; number: string }) {
+  // A pull request number in a stack URL: the pull request page forwards to
+  // its stack, or says it isn't in one.
+  const n = Number(number);
+  if (Number.isInteger(n) && n > 0 && (await exists(() => getPull(owner, repo, n)))) {
+    redirect(`/${owner}/${repo}/pull/${n}`);
+  }
+  return (
+    <MissingTarget
+      kind="stacks"
+      owner={owner}
+      repo={repo}
+      number={number}
+      diagnosis={await diagnose(owner, repo)}
+    />
   );
 }
 

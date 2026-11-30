@@ -113,10 +113,25 @@ export type PullRequest = {
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const REPO = /^[A-Za-z0-9._-]{1,100}$/;
 
+export function isValidOwner(owner: string) {
+  return OWNER.test(owner);
+}
+
 function assertRepo(owner: string, repo: string) {
   if (!OWNER.test(owner) || !REPO.test(repo) || repo === "." || repo === "..") {
     throw new GitHubError(404, "Invalid repository");
   }
+}
+
+export function getUser(owner: string) {
+  if (!OWNER.test(owner)) throw new GitHubError(404, "Invalid owner");
+  // Covers organizations too.
+  return gh<{ login: string }>(`/users/${owner}`);
+}
+
+export function getRepo(owner: string, repo: string) {
+  assertRepo(owner, repo);
+  return gh<{ full_name: string; private: boolean }>(`/repos/${owner}/${repo}`);
 }
 
 export function getStack(owner: string, repo: string, number: number) {

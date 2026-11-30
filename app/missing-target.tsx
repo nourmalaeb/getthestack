@@ -1,0 +1,110 @@
+import type { Diagnosis, Kind, PartStatus } from "@/lib/diagnose";
+import { StackForm } from "./stack-form";
+
+type Props = { kind: Kind; owner: string; repo: string; number: string; diagnosis: Diagnosis };
+
+/**
+ * Shown in place of a stack or pull request that wasn't found: which of
+ * owner, repo and number is wrong, and a box to try another.
+ */
+export function MissingTarget({ kind, owner, repo, number, diagnosis }: Props) {
+  const noun = kind === "pull" ? "pull request" : "stack";
+  const rows: { label: string; value: string; status: PartStatus; note?: string }[] = [
+    {
+      label: "Owner",
+      value: owner,
+      status: diagnosis.owner,
+      note: diagnosis.owner === "missing" ? "No such user or organization" : undefined,
+    },
+    {
+      label: "Repo",
+      value: repo,
+      status: diagnosis.repo,
+      note:
+        diagnosis.repo === "missing"
+          ? "Not found, or private"
+          : diagnosis.repo === "private"
+            ? "Private"
+            : undefined,
+    },
+    {
+      label: kind === "pull" ? "Pull request" : "Stack",
+      value: `#${number}`,
+      status: diagnosis.number,
+      note: diagnosis.number === "missing" ? "Not found" : undefined,
+    },
+  ];
+
+  return (
+    <main className="mx-auto flex w-full min-h-full flex-col grow justify-center">
+      <h1 className="text-3xl font-semibold">
+        {kind === "pull" ? "Pull request" : "Stack"} not found
+      </h1>
+      <p className="mt-2 text-secondary">{summary(kind, owner, repo, number, diagnosis, noun)}</p>
+
+      <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        {rows.map(({ label, value, status, note }) => (
+          <div key={label} className="contents">
+            <dt className="text-secondary">{label}</dt>
+            <dd className="flex min-w-0 items-baseline gap-2">
+              <StatusIcon status={status} />
+              <span
+                className={`truncate font-mono ${status === "unchecked" ? "text-secondary" : ""}`}
+              >
+                {value}
+              </span>
+              {note && <span className="text-red-600 dark:text-red-400">{note}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <p className="mt-8 text-secondary">Try another:</p>
+      <StackForm className="mt-2" />
+    </main>
+  );
+}
+
+function summary(
+  kind: Kind,
+  owner: string,
+  repo: string,
+  number: string,
+  d: Diagnosis,
+  noun: string,
+) {
+  if (d.owner === "missing") return `There's no GitHub user or organization called ${owner}.`;
+  if (d.repo === "missing") {
+    return `${owner} has no public repo called ${repo}. If it's private, that isn't supported yet.`;
+  }
+  if (d.repo === "private") return `${owner}/${repo} is private. Private repos aren't supported yet.`;
+  if (kind === "stacks") {
+    return `${owner}/${repo} has no stack #${number}, and no pull request with that number either.`;
+  }
+  return `${owner}/${repo} has no ${noun} #${number}.`;
+}
+
+function StatusIcon({ status }: { status: PartStatus }) {
+  if (status === "ok") {
+    return (
+      <span className="w-3 shrink-0 text-green-600 dark:text-green-400">
+        <span aria-hidden>✓</span>
+        <span className="sr-only">Found:</span>
+      </span>
+    );
+  }
+  if (status === "unchecked") {
+    return (
+      <span className="w-3 shrink-0 text-secondary">
+        <span aria-hidden>–</span>
+        <span className="sr-only">Not checked:</span>
+      </span>
+    );
+  }
+  return (
+    <span className="w-3 shrink-0 text-red-600 dark:text-red-400">
+      <span aria-hidden>✗</span>
+      <span className="sr-only">Not found:</span>
+    </span>
+  );
+}
