@@ -119,7 +119,7 @@ export default async function StackPage(props: Props) {
           </li>
         ))}
         base={
-          // Same border, padding, and number column as PullCard, so the
+          // Same border width, padding, and number column as PullCard, so the
           // glyph lines up with the positions and the branch with the titles.
           <div className="flex items-center gap-4 border border-transparent px-4 font-mono text-sm">
             <span
@@ -203,14 +203,36 @@ function StackBadge({ stack }: { stack: Stack }) {
   );
 }
 
+/** Colors for the top of the stack's highlight bar and position number. */
+const TOP_GRADIENT = "bg-linear-to-r from-fuchsia-500 via-amber-400 to-sky-500";
+
 function PullCard({ pr, position, size }: { pr: PullRequest; position: number; size: number }) {
+  // Only worth calling out when there's something below it.
+  const isTop = size > 1 && position === size;
   return (
-    <div className="flex gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+    <div
+      // The top card's bar is a 4px strip of background starting at the
+      // border's outer edge, showing through a transparent top border, so it
+      // sits flush with the edge and follows the rounded corners.
+      className={`flex gap-4 rounded-lg border p-4 ${
+        isTop
+          ? `border-neutral-300 border-t-transparent bg-[length:100%_4px] bg-origin-border bg-no-repeat shadow-sm dark:border-neutral-700 dark:border-t-transparent ${TOP_GRADIENT}`
+          : "border-neutral-200 dark:border-neutral-800"
+      }`}
+    >
       <span
         className="shrink-0 pt-0.5 text-right font-mono text-sm text-secondary"
         style={{ width: numberColumnWidth(size) }}
       >
-        <span aria-hidden>{position}</span>
+        <span
+          aria-hidden
+          // Solid, not gradient: readable, and still there when printed.
+          className={
+            isTop ? "font-semibold text-fuchsia-600 dark:text-fuchsia-400" : undefined
+          }
+        >
+          {position}
+        </span>
         <span className="sr-only">
           {`Position ${position} of ${size}${
             size === 1
@@ -230,7 +252,12 @@ function PullCard({ pr, position, size }: { pr: PullRequest; position: number; s
               {pr.title}
             </a>
           </h2>
-          <PullStatus pr={pr} />
+          {/* Stacked on narrow screens so the title keeps its width. */}
+          <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+            {/* Already announced with the position, so hidden from screen readers. */}
+            {isTop && <TopLabel />}
+            <PullStatus pr={pr} />
+          </span>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary">
           <span>#{pr.number}</span>
@@ -265,6 +292,18 @@ function PullCard({ pr, position, size }: { pr: PullRequest; position: number; s
         )}
       </div>
     </div>
+  );
+}
+
+/** A pill with a gradient outline: the gradient shows through a 1px gap
+ * around a background-colored inside, keeping the text readable. */
+function TopLabel() {
+  return (
+    <span aria-hidden className={`rounded-full p-px ${TOP_GRADIENT}`}>
+      <span className="block rounded-full bg-background px-2 py-px text-xs font-medium">
+        Top of stack
+      </span>
+    </span>
   );
 }
 
