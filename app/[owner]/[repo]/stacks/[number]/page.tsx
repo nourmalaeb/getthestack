@@ -203,14 +203,31 @@ function StackBadge({ stack }: { stack: Stack }) {
   );
 }
 
+/** Colors for the top of the stack's highlight bar and position number. */
+const TOP_GRADIENT = "bg-linear-to-r from-fuchsia-500 via-amber-400 to-sky-500";
+
 function PullCard({ pr, position, size }: { pr: PullRequest; position: number; size: number }) {
+  // Only worth calling out when there's something below it.
+  const isTop = size > 1 && position === size;
   return (
-    <div className="flex gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+    <div
+      className={`relative flex gap-4 overflow-hidden rounded-lg border p-4 ${
+        isTop
+          ? "border-neutral-300 shadow-sm dark:border-neutral-700"
+          : "border-neutral-200 dark:border-neutral-800"
+      }`}
+    >
+      {isTop && <span aria-hidden className={`absolute inset-x-0 top-0 h-1 ${TOP_GRADIENT}`} />}
       <span
         className="shrink-0 pt-0.5 text-right font-mono text-sm text-secondary"
         style={{ width: numberColumnWidth(size) }}
       >
-        <span aria-hidden>{position}</span>
+        <span
+          aria-hidden
+          className={isTop ? `${TOP_GRADIENT} bg-clip-text font-semibold text-transparent` : undefined}
+        >
+          {position}
+        </span>
         <span className="sr-only">
           {`Position ${position} of ${size}${
             size === 1
