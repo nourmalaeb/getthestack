@@ -247,7 +247,11 @@ function PullCard({ pr, position, size }: { pr: PullRequest; position: number; s
               {pr.title}
             </a>
           </h2>
-          <PullStatus pr={pr} />
+          <span className="flex shrink-0 items-center gap-1.5">
+            {/* Already announced with the position, so hidden from screen readers. */}
+            {isTop && <TopLabel />}
+            <PullStatus pr={pr} />
+          </span>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary">
           <span>#{pr.number}</span>
@@ -282,6 +286,18 @@ function PullCard({ pr, position, size }: { pr: PullRequest; position: number; s
         )}
       </div>
     </div>
+  );
+}
+
+/** A pill with a gradient outline: the gradient shows through a 1px gap
+ * around a background-colored inside, keeping the text readable. */
+function TopLabel() {
+  return (
+    <span aria-hidden className={`rounded-full p-px ${TOP_GRADIENT}`}>
+      <span className="block rounded-full bg-background px-2 py-px text-xs font-medium">
+        Top of stack
+      </span>
+    </span>
   );
 }
 
