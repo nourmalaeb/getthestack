@@ -103,6 +103,11 @@ export function stackImage(
   const hidden = rows.length - shown.length;
   // Short stacks get taller rows, to fill more of the image.
   const rowHeight = rows.length >= MAX_ROWS ? 68 : rows.length === 3 ? 92 : 104;
+  // Wide enough for the longest "#123", so the titles line up. Geist Mono's
+  // characters are 0.6em wide, and these are 24px.
+  const numberWidth = Math.ceil(
+    Math.max(...shown.map(({ pr }) => `#${pr.number}`.length)) * 24 * 0.6,
+  );
 
   return render(
     // Not a fragment: Satori would lay its children out in a row.
@@ -140,6 +145,7 @@ export function stackImage(
             pr={pr}
             position={position}
             height={rowHeight}
+            numberWidth={numberWidth}
             isTop={pulls.length > 1 && position === pulls.length}
           />
         ))}
@@ -170,19 +176,31 @@ function PullRow({
   pr,
   position,
   height,
+  numberWidth,
   isTop,
 }: {
   pr: PullRequest;
   position: number;
   height: number;
+  numberWidth: number;
   isTop: boolean;
 }) {
   const { label, ...colors } = STATUS[pullStatus(pr)];
   return (
     <Card isTop={isTop} height={height}>
       <Position isTop={isTop}>{position}</Position>
+      <div
+        style={{
+          width: numberWidth,
+          flexShrink: 0,
+          fontFamily: "Geist Mono",
+          fontSize: 24,
+          color: SECONDARY,
+        }}
+      >
+        {`#${pr.number}`}
+      </div>
       <Truncated style={{ flex: 1, fontSize: 28 }}>{pr.title}</Truncated>
-      <div style={{ fontSize: 24, color: SECONDARY }}>{`#${pr.number}`}</div>
       <div
         style={{
           padding: "4px 16px",
