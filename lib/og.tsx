@@ -102,7 +102,7 @@ export function stackImage(
   const shown = rows.length > MAX_ROWS ? rows.slice(0, MAX_ROWS - 1) : rows;
   const hidden = rows.length - shown.length;
   // Short stacks get taller rows, to fill more of the image.
-  const rowHeight = rows.length >= MAX_ROWS ? 68 : rows.length === 3 ? 92 : 104;
+  const rowHeight = rows.length >= MAX_ROWS ? 72 : rows.length === 3 ? 98 : 112;
   // Wide enough for the longest "#123", so the titles line up. Geist Mono's
   // characters are 0.6em wide, and these are 24px.
   const numberWidth = Math.ceil(
@@ -119,16 +119,26 @@ export function stackImage(
       <div
         style={{
           display: "flex",
-          alignItems: "baseline",
+          alignItems: "flex-end",
           justifyContent: "space-between",
           marginTop: 4,
           marginBottom: 28,
         }}
       >
-        <div style={{ fontSize: 64, fontWeight: 600, letterSpacing: -2 }}>
+        <div style={{ fontSize: 51, fontWeight: 600, letterSpacing: -1.6 }}>
           {`Stack #${stack.number}`}
         </div>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 24, fontSize: 28 }}>
+        {/* Satori's "baseline" lines up the boxes, not the text. The margin
+            puts the text on the title's baseline; it depends on both font sizes. */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "baseline",
+            gap: 24,
+            marginBottom: 7,
+            fontSize: 28,
+          }}
+        >
           <div style={{ color: SECONDARY }}>
             {`${pulls.length} pull request${pulls.length === 1 ? "" : "s"} · ${merged} merged`}
           </div>
