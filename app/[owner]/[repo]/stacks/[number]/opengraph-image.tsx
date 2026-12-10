@@ -1,6 +1,6 @@
 import { GitHubError } from "@/lib/github";
 import { ogSize, siteImage, stackImage } from "@/lib/og";
-import { loadStack } from "@/lib/stack";
+import { loadStack, stackLines } from "@/lib/stack";
 
 export const alt = "The stack's pull requests, from top to bottom, with their statuses";
 export const size = ogSize;
@@ -23,5 +23,5 @@ export default async function Image({
     if (!(e instanceof GitHubError)) throw e;
     return siteImage(headers);
   }
-  return stackImage(loaded, headers);
+  return stackImage(loaded, await stackLines(loaded), headers);
 }

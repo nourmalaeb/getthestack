@@ -90,6 +90,7 @@ export function siteImage(headers?: Record<string, string>) {
 
 export function stackImage(
   { owner, repo, stack, pulls }: LoadedStack,
+  lines: { additions: number; deletions: number },
   headers?: Record<string, string>,
 ) {
   // GitHub's casing, not whatever was typed in the URL.
@@ -122,8 +123,14 @@ export function stackImage(
         <div style={{ fontSize: 64, fontWeight: 600, letterSpacing: -2 }}>
           {`Stack #${stack.number}`}
         </div>
-        <div style={{ fontSize: 28, color: SECONDARY }}>
-          {`${pulls.length} pull request${pulls.length === 1 ? "" : "s"} · ${merged} merged`}
+        <div style={{ display: "flex", alignItems: "baseline", gap: 24, fontSize: 28 }}>
+          <div style={{ color: SECONDARY }}>
+            {`${pulls.length} pull request${pulls.length === 1 ? "" : "s"} · ${merged} merged`}
+          </div>
+          <div style={{ display: "flex", gap: 12, fontFamily: "Geist Mono", fontSize: 26 }}>
+            <div style={{ color: "#16a34a" }}>{`+${lines.additions.toLocaleString("en-US")}`}</div>
+            <div style={{ color: "#dc2626" }}>{`−${lines.deletions.toLocaleString("en-US")}`}</div>
+          </div>
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -221,7 +228,7 @@ function Card({
             top: 0,
             left: 0,
             right: 0,
-            height: 7,
+            height: 4,
             backgroundImage: TOP_GRADIENT,
           }}
         />
