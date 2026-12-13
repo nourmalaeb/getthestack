@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { NextRequest } from "next/server";
-import { errorResponse, freshness, markdownResponse, stackOptions } from "@/lib/api";
+import { errorResponse, jsonResponse, freshness, markdownResponse, stackOptions } from "@/lib/api";
 import { pullLookupToMarkdown } from "@/lib/core/markdown";
 import { loadBranch, pullLookupToJson } from "@/lib/stack";
 
@@ -20,8 +20,8 @@ export async function GET(
     const options = stackOptions(params);
     const lookup = await loadBranch(owner, repo, branch, freshness(params));
     return format === "json"
-      ? Response.json(pullLookupToJson(owner, repo, lookup, options))
-      : markdownResponse(pullLookupToMarkdown(owner, repo, lookup, options));
+      ? jsonResponse(req, pullLookupToJson(owner, repo, lookup, options))
+      : markdownResponse(req, pullLookupToMarkdown(owner, repo, lookup, options));
   } catch (e) {
     const notFound = `No pull request from branch ${branch}`;
     return errorResponse(e, format === "json" ? "json" : "text", notFound);

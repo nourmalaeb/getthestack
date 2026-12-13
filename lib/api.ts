@@ -46,7 +46,7 @@ export function errorResponse(
   notFound = "Stack not found",
 ) {
   const { status, code, message, retryAfter } = toApiError(e, notFound);
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...CORS };
   if (retryAfter) headers["Retry-After"] = String(retryAfter);
 
   return format === "json"
@@ -105,11 +105,58 @@ export function freshness(params: URLSearchParams) {
 }
 
 /**
- * Markdown for the data routes. Vary: Accept because the same URL serves HTML
- * when the request doesn't ask for Markdown (see rewrites in next.config.ts).
+ * Headers on every data route response, errors included: any site may fetch
+ * them (the data is public), and read the headers clients need.
  */
-export function markdownResponse(markdown: string) {
-  return new Response(markdown, {
-    headers: { "Content-Type": "text/markdown; charset=utf-8", Vary: "Accept" },
-  });
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Expose-Headers": "ETag, Retry-After",
+};
+
+/** A strong ETag: the body's SHA-256, so identical bodies match. */
+async function etag(body: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));
+  return `"${Buffer.from(digest).toString("base64url").slice(0, 27)}"`;
+}
+
+/** Whether If-None-Match names `tag`. Weak tags match too, as RFC 9110 says. */
+function matches(ifNoneMatch: string | null, tag: string) {
+  if (!ifNoneMatch) return false;
+  return ifNoneMatch
+    .split(",")
+    .map((t) => t.trim().replace(/^W\//, ""))
+    .some((t) => t === "*" || t === tag);
+}
+
+/**
+ * A data route's body, with an ETag and a 304 Not Modified when the client
+ * already has it. Vary: Accept because some of these URLs serve HTML unless
+ * the request asks for Markdown (see rewrites in next.config.ts).
+ *
+ * The body includes when the data was fetched, so it changes whenever the
+ * cache refetches from GitHub (about once a minute while it's being read),
+ * even if nothing else did.
+ */
+async function dataResponse(req: Request, body: string, contentType: string) {
+  const tag = await etag(body);
+  const headers = {
+    ...CORS,
+    "Content-Type": contentType,
+    ETag: tag,
+    // Cache, but check back every time: a 304 is cheap.
+    "Cache-Control": "no-cache",
+    Vary: "Accept",
+  };
+  if (matches(req.headers.get("if-none-match"), tag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(body, { headers });
+}
+
+export function jsonResponse(req: Request, data: unknown) {
+  return dataResponse(req, JSON.stringify(data), "application/json");
+}
+
+export function markdownResponse(req: Request, markdown: string) {
+  return dataResponse(req, markdown, "text/markdown; charset=utf-8");
 }

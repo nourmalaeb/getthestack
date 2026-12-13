@@ -14,7 +14,7 @@ export async function GET(
     const params = req.nextUrl.searchParams;
     const options = stackOptions(params);
     const loaded = await loadStack(owner, repo, number, freshness(params));
-    return markdownResponse(stackToMarkdown(loaded, options));
+    return markdownResponse(req, stackToMarkdown(loaded, options));
   } catch (e) {
     return errorResponse(e);
   }

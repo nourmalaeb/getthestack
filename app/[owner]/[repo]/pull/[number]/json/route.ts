@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { errorResponse, freshness, stackOptions } from "@/lib/api";
+import { errorResponse, jsonResponse, freshness, stackOptions } from "@/lib/api";
 import { loadPull, pullLookupToJson } from "@/lib/stack";
 
 // Served at /{owner}/{repo}/pull/{n}.json (see rewrites in next.config.ts):
@@ -14,7 +14,7 @@ export async function GET(
     const params = req.nextUrl.searchParams;
     const options = stackOptions(params);
     const lookup = await loadPull(owner, repo, number, freshness(params));
-    return Response.json(pullLookupToJson(owner, repo, lookup, options));
+    return jsonResponse(req, pullLookupToJson(owner, repo, lookup, options));
   } catch (e) {
     return errorResponse(e, "json", "Pull request not found");
   }

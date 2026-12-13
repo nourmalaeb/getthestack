@@ -15,7 +15,7 @@ export async function GET(
     const params = req.nextUrl.searchParams;
     const options = stackOptions(params);
     const lookup = await loadPull(owner, repo, number, freshness(params));
-    return markdownResponse(pullLookupToMarkdown(owner, repo, lookup, options));
+    return markdownResponse(req, pullLookupToMarkdown(owner, repo, lookup, options));
   } catch (e) {
     return errorResponse(e, "text", "Pull request not found");
   }
