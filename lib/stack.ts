@@ -1,6 +1,6 @@
 import "server-only";
 import { type LoadedStack, loadStack as loadFrom } from "@/lib/core/stack";
-import { StackPullMissing, type StackSource } from "@/lib/core/types";
+import type { StackSource } from "@/lib/core/types";
 import { compareLines, GitHubError, getPull, getStack } from "@/lib/github";
 
 export { pullStatus, stackToJson, type LoadedStack } from "@/lib/core/stack";
@@ -52,34 +52,4 @@ export async function stackLines({ owner, repo, stack, pulls }: LoadedStack) {
     if (!(e instanceof GitHubError)) throw e;
   }
   return sum;
-}
-
-/**
- * Error response for the machine-readable stack routes, as plain text or as
- * JSON ({ error, retry_after? }) to match the route's content type.
- */
-export function errorResponse(e: unknown, format: "text" | "json" = "text") {
-  if (!(e instanceof GitHubError)) throw e;
-
-  let status = 502;
-  let message = e.message;
-  const headers: Record<string, string> = {};
-  if (e instanceof StackPullMissing) {
-    status = 404;
-    message = `Pull request #${e.pull} in the stack not found`;
-  } else if (e.status === 404) {
-    status = 404;
-    message = "Stack not found";
-  } else if (e.retryAfter) {
-    status = 503;
-    message = `GitHub API rate limit exceeded. Try again in ${e.retryAfter} seconds.`;
-    headers["Retry-After"] = String(e.retryAfter);
-  }
-
-  return format === "json"
-    ? Response.json(
-        { error: message, retry_after: e.retryAfter },
-        { status, headers },
-      )
-    : new Response(`${message}\n`, { status, headers });
 }
