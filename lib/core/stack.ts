@@ -41,6 +41,9 @@ export async function loadStack(
   return { owner, repo, stack, pulls };
 }
 
+/** A pull request and its stack, or null for `loaded` if it isn't in one. */
+export type PullLookup = { pull: PullRequest; loaded: LoadedStack | null };
+
 /**
  * A pull request and, if it's in one, its stack. `loaded` is null for a pull
  * request that isn't stacked.
@@ -50,7 +53,7 @@ export async function loadPull(
   owner: string,
   repo: string,
   number: string,
-): Promise<{ pull: PullRequest; loaded: LoadedStack | null }> {
+): Promise<PullLookup> {
   const pull = await source.getPull(owner, repo, toNumber(number, "pull request"));
   if (!pull.stack) return { pull, loaded: null };
   return { pull, loaded: await loadStack(source, owner, repo, String(pull.stack.number)) };
@@ -70,6 +73,20 @@ export async function loadBranch(
   const [pull] = open.length ? open : await source.getBranchPulls(owner, repo, branch, "closed");
   if (!pull) throw new GitHubError(404, `No pull request from branch ${branch}`);
   return loadPull(source, owner, repo, String(pull.number));
+}
+
+/**
+ * When the oldest of the data was fetched from GitHub, or undefined if the
+ * source doesn't say. Everything else is at least this fresh.
+ */
+export function fetchedAt(...items: ({ fetched_at?: string } | null | undefined)[]) {
+  const times = items.flatMap((item) => (item?.fetched_at ? [item.fetched_at] : []));
+  return times.length ? times.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b)) : undefined;
+}
+
+/** fetchedAt for a whole stack. */
+export function stackFetchedAt({ stack, pulls }: LoadedStack) {
+  return fetchedAt(stack, ...pulls);
 }
 
 export function pullStatus(pr: PullRequest) {
@@ -187,6 +204,8 @@ export function stackToJson(loaded: LoadedStack, options: StackOptions = {}) {
     open: stack.open,
     base: stack.base.ref,
     created_at: stack.created_at,
+    // When this was fetched from GitHub. Data may be cached for a while.
+    fetched_at: stackFetchedAt(loaded) ?? null,
     // The pull request the reader is looking at, if they said.
     focus: focus && { number: focus.number, position: focus.position },
     // Bottom of the stack (merges first) to top.
@@ -203,7 +222,7 @@ export function stackToJson(loaded: LoadedStack, options: StackOptions = {}) {
 export function pullLookupToJson(
   owner: string,
   repo: string,
-  { pull, loaded }: { pull: PullRequest; loaded: LoadedStack | null },
+  { pull, loaded }: PullLookup,
   options: StackOptions = {},
 ) {
   if (loaded) {
@@ -213,6 +232,7 @@ export function pullLookupToJson(
   return {
     stacked: false as const,
     ...canonicalRepo(pull, owner, repo),
+    fetched_at: pull.fetched_at ?? null,
     // No position: it isn't in a stack.
     pull_request: pick(pullToJson(pull, options.bodies), options.fields),
   };

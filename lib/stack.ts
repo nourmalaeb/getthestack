@@ -1,32 +1,106 @@
 import "server-only";
+import { revalidateTag } from "next/cache";
 import {
+  fetchedAt,
   type LoadedStack,
   loadBranch as loadBranchFrom,
   loadPull as loadPullFrom,
   loadStack as loadFrom,
+  type PullLookup,
+  stackFetchedAt,
 } from "@/lib/core/stack";
 import type { StackSource } from "@/lib/core/types";
-import { compareLines, GitHubError, getBranchPulls, getPull, getStack } from "@/lib/github";
+import {
+  cacheTag,
+  compareLines,
+  GitHubError,
+  getBranchPulls,
+  getPull,
+  getStack,
+} from "@/lib/github";
 
-export { pullLookupToJson, pullStatus, stackToJson, type LoadedStack } from "@/lib/core/stack";
+export {
+  type LoadedStack,
+  pullLookupToJson,
+  pullStatus,
+  stackFetchedAt,
+  stackToJson,
+} from "@/lib/core/stack";
 export { StackPullMissing } from "@/lib/core/types";
 
 /** Public repos only, read with the site's own credentials. */
 const github: StackSource = { getStack, getPull, getBranchPulls };
 
+/**
+ * Data at least this old can be fetched again on request (?fresh=1 or the
+ * page's Refresh button). Younger data is served from the cache, so asking
+ * for fresh data over and over can't run through the GitHub rate limit.
+ */
+const REFRESH_AFTER_MS = 10_000;
+
+/** Whether to skip the cache for data that's old enough. */
+export type Freshness = { fresh?: boolean };
+
+/**
+ * Loads through the cache. If `fresh` and the result is old enough, expires
+ * its cache tags and loads again, which waits for GitHub.
+ */
+async function load<T>(
+  { fresh }: Freshness,
+  loader: () => Promise<T>,
+  about: (result: T) => { tags: string[]; fetchedAt?: string },
+) {
+  const cached = await loader();
+  if (!fresh) return cached;
+  const { tags, fetchedAt } = about(cached);
+  if (fetchedAt && Date.now() - Date.parse(fetchedAt) < REFRESH_AFTER_MS) return cached;
+  for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  return loader();
+}
+
+function stackTags({ owner, repo, stack, pulls }: LoadedStack) {
+  return [
+    cacheTag.stack(owner, repo, stack.number),
+    ...pulls.map((p) => cacheTag.pull(owner, repo, p.number)),
+  ];
+}
+
+function lookupTags(owner: string, repo: string, { pull, loaded }: PullLookup) {
+  return [cacheTag.pull(owner, repo, pull.number), ...(loaded ? stackTags(loaded) : [])];
+}
+
+function lookupFetchedAt({ pull, loaded }: PullLookup) {
+  return loaded ? stackFetchedAt(loaded) : fetchedAt(pull);
+}
+
 /** Loads a stack and its pull requests, ordered bottom (closest to base) to top. */
-export function loadStack(owner: string, repo: string, number: string) {
-  return loadFrom(github, owner, repo, number);
+export function loadStack(owner: string, repo: string, number: string, options: Freshness = {}) {
+  return load(
+    options,
+    () => loadFrom(github, owner, repo, number),
+    (loaded) => ({ tags: stackTags(loaded), fetchedAt: stackFetchedAt(loaded) }),
+  );
 }
 
 /** A pull request and, if it's in one, its stack. */
-export function loadPull(owner: string, repo: string, number: string) {
-  return loadPullFrom(github, owner, repo, number);
+export function loadPull(owner: string, repo: string, number: string, options: Freshness = {}) {
+  return load(
+    options,
+    () => loadPullFrom(github, owner, repo, number),
+    (lookup) => ({ tags: lookupTags(owner, repo, lookup), fetchedAt: lookupFetchedAt(lookup) }),
+  );
 }
 
 /** The pull request from a branch and, if it's in one, its stack. */
-export function loadBranch(owner: string, repo: string, branch: string) {
-  return loadBranchFrom(github, owner, repo, branch);
+export function loadBranch(owner: string, repo: string, branch: string, options: Freshness = {}) {
+  return load(
+    options,
+    () => loadBranchFrom(github, owner, repo, branch),
+    (lookup) => ({
+      tags: [cacheTag.branch(owner, repo, branch), ...lookupTags(owner, repo, lookup)],
+      fetchedAt: lookupFetchedAt(lookup),
+    }),
+  );
 }
 
 /**

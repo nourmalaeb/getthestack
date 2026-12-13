@@ -3,8 +3,15 @@ import { cache } from "react";
 import { MissingTarget } from "@/app/missing-target";
 import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
 import { GitHubError, type PullRequest, type Stack } from "@/lib/github";
-import { type LoadedStack, loadStack, StackPullMissing, stackLines } from "@/lib/stack";
+import {
+  type LoadedStack,
+  loadStack,
+  StackPullMissing,
+  stackFetchedAt,
+  stackLines,
+} from "@/lib/stack";
 import { CopyButton } from "./copy-button";
+import { Freshness } from "./freshness";
 import { ReverseButton, StackList } from "./stack-order";
 
 type Props = PageProps<"/[owner]/[repo]/stacks/[number]">;
@@ -54,6 +61,7 @@ export default async function StackPage(props: Props) {
   if ("miss" in loaded) return <Missing {...await props.params} miss={loaded} />;
   const { owner, repo, stack, pulls } = loaded;
   const lines = await stackLines(loaded);
+  const fetchedAt = stackFetchedAt(loaded);
   const focus = await focusParam(props, pulls);
   const merged = pulls.filter((p) => p.merged_at).length;
   // Top of the stack first, so the base branch sits at the bottom. StackList
@@ -96,6 +104,16 @@ export default async function StackPage(props: Props) {
           <LinesChanged additions={lines.additions} deletions={lines.deletions} />{" "}
           {lines.exact ? "lines in total" : "lines, summed across pull requests"}
         </p>
+        {fetchedAt && (
+          <div className="mt-2 text-xs text-secondary">
+            <Freshness
+              fetchedAt={fetchedAt}
+              owner={owner}
+              repo={repo}
+              number={String(stack.number)}
+            />
+          </div>
+        )}
         <div className="mt-5 flex flex-col items-start gap-3 text-sm text-secondary sm:flex-row sm:justify-between sm:gap-4">
           {/* Both versions render; CSS shows the one for the saved order, so
               it's right before hydration. */}

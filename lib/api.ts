@@ -96,6 +96,14 @@ export function stackOptions(params: URLSearchParams): StackOptions {
   };
 }
 
+/** ?fresh=1: skip the cache, if the data is old enough (see lib/stack.ts). */
+export function freshness(params: URLSearchParams) {
+  const value = params.get("fresh");
+  if (value === null || value === "0" || value === "false") return { fresh: false };
+  if (value === "" || value === "1" || value === "true") return { fresh: true };
+  throw new InvalidOption("fresh", "fresh must be 1 or 0");
+}
+
 /**
  * Markdown for the data routes. Vary: Accept because the same URL serves HTML
  * when the request doesn't ask for Markdown (see rewrites in next.config.ts).

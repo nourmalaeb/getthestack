@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { NextRequest } from "next/server";
-import { errorResponse, markdownResponse, stackOptions } from "@/lib/api";
+import { errorResponse, freshness, markdownResponse, stackOptions } from "@/lib/api";
 import { pullLookupToMarkdown } from "@/lib/core/markdown";
 import { loadBranch, pullLookupToJson } from "@/lib/stack";
 
@@ -16,8 +16,9 @@ export async function GET(
   const branch = name.join("/");
   try {
     // ?focus= is ignored: the pull request looked up is the focus.
-    const options = stackOptions(req.nextUrl.searchParams);
-    const lookup = await loadBranch(owner, repo, branch);
+    const params = req.nextUrl.searchParams;
+    const options = stackOptions(params);
+    const lookup = await loadBranch(owner, repo, branch, freshness(params));
     return format === "json"
       ? Response.json(pullLookupToJson(owner, repo, lookup, options))
       : markdownResponse(pullLookupToMarkdown(owner, repo, lookup, options));

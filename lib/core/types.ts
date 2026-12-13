@@ -49,6 +49,8 @@ export type Stack = {
   created_at: string;
   /** Ordered bottom of the stack (closest to base) to top. */
   pull_requests: StackPullRef[];
+  /** Not GitHub's: when the source got this from GitHub (ISO 8601). */
+  fetched_at?: string;
 };
 
 export type PullRequest = {
@@ -73,6 +75,8 @@ export type PullRequest = {
   comments: number;
   review_comments: number;
   updated_at: string;
+  /** Not GitHub's: when the source got this from GitHub (ISO 8601). */
+  fetched_at?: string;
   stack?: {
     id: number;
     number: number;

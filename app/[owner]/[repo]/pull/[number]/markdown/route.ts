@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { errorResponse, markdownResponse, stackOptions } from "@/lib/api";
+import { errorResponse, freshness, markdownResponse, stackOptions } from "@/lib/api";
 import { pullLookupToMarkdown } from "@/lib/core/markdown";
 import { loadPull } from "@/lib/stack";
 
@@ -12,8 +12,10 @@ export async function GET(
   const { owner, repo, number } = await ctx.params;
   try {
     // ?focus= is ignored: the pull request looked up is the focus.
-    const options = stackOptions(req.nextUrl.searchParams);
-    return markdownResponse(pullLookupToMarkdown(owner, repo, await loadPull(owner, repo, number), options));
+    const params = req.nextUrl.searchParams;
+    const options = stackOptions(params);
+    const lookup = await loadPull(owner, repo, number, freshness(params));
+    return markdownResponse(pullLookupToMarkdown(owner, repo, lookup, options));
   } catch (e) {
     return errorResponse(e, "text", "Pull request not found");
   }
