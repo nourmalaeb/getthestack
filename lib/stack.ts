@@ -1,9 +1,9 @@
 import "server-only";
-import { type LoadedStack, loadStack as loadFrom } from "@/lib/core/stack";
+import { type LoadedStack, loadPull as loadPullFrom, loadStack as loadFrom } from "@/lib/core/stack";
 import type { StackSource } from "@/lib/core/types";
 import { compareLines, GitHubError, getPull, getStack } from "@/lib/github";
 
-export { pullStatus, stackToJson, type LoadedStack } from "@/lib/core/stack";
+export { pullLookupToJson, pullStatus, stackToJson, type LoadedStack } from "@/lib/core/stack";
 export { StackPullMissing } from "@/lib/core/types";
 
 /** Public repos only, read with the site's own credentials. */
@@ -12,6 +12,11 @@ const github: StackSource = { getStack, getPull };
 /** Loads a stack and its pull requests, ordered bottom (closest to base) to top. */
 export function loadStack(owner: string, repo: string, number: string) {
   return loadFrom(github, owner, repo, number);
+}
+
+/** A pull request and, if it's in one, its stack. */
+export function loadPull(owner: string, repo: string, number: string) {
+  return loadPullFrom(github, owner, repo, number);
 }
 
 /**

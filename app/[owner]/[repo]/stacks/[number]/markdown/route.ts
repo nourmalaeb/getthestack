@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { stackToMarkdown } from "@/lib/core/markdown";
-import { errorResponse } from "@/lib/api";
+import { errorResponse, markdownResponse } from "@/lib/api";
 import { loadStack } from "@/lib/stack";
 
 // Served at /{owner}/{repo}/stacks/{n}.md, and at the stack URL itself when
@@ -11,13 +11,7 @@ export async function GET(
 ) {
   const { owner, repo, number } = await ctx.params;
   try {
-    const markdown = stackToMarkdown(await loadStack(owner, repo, number));
-    return new Response(markdown, {
-      headers: {
-        "Content-Type": "text/markdown; charset=utf-8",
-        Vary: "Accept",
-      },
-    });
+    return markdownResponse(stackToMarkdown(await loadStack(owner, repo, number)));
   } catch (e) {
     return errorResponse(e);
   }

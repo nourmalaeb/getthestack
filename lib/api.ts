@@ -50,3 +50,13 @@ export function errorResponse(
     ? Response.json({ error: message, code, retry_after: retryAfter }, { status, headers })
     : new Response(`${message}\n`, { status, headers });
 }
+
+/**
+ * Markdown for the data routes. Vary: Accept because the same URL serves HTML
+ * when the request doesn't ask for Markdown (see rewrites in next.config.ts).
+ */
+export function markdownResponse(markdown: string) {
+  return new Response(markdown, {
+    headers: { "Content-Type": "text/markdown; charset=utf-8", Vary: "Accept" },
+  });
+}
