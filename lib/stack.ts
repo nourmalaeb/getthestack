@@ -1,13 +1,18 @@
 import "server-only";
-import { type LoadedStack, loadPull as loadPullFrom, loadStack as loadFrom } from "@/lib/core/stack";
+import {
+  type LoadedStack,
+  loadBranch as loadBranchFrom,
+  loadPull as loadPullFrom,
+  loadStack as loadFrom,
+} from "@/lib/core/stack";
 import type { StackSource } from "@/lib/core/types";
-import { compareLines, GitHubError, getPull, getStack } from "@/lib/github";
+import { compareLines, GitHubError, getBranchPulls, getPull, getStack } from "@/lib/github";
 
 export { pullLookupToJson, pullStatus, stackToJson, type LoadedStack } from "@/lib/core/stack";
 export { StackPullMissing } from "@/lib/core/types";
 
 /** Public repos only, read with the site's own credentials. */
-const github: StackSource = { getStack, getPull };
+const github: StackSource = { getStack, getPull, getBranchPulls };
 
 /** Loads a stack and its pull requests, ordered bottom (closest to base) to top. */
 export function loadStack(owner: string, repo: string, number: string) {
@@ -17,6 +22,11 @@ export function loadStack(owner: string, repo: string, number: string) {
 /** A pull request and, if it's in one, its stack. */
 export function loadPull(owner: string, repo: string, number: string) {
   return loadPullFrom(github, owner, repo, number);
+}
+
+/** The pull request from a branch and, if it's in one, its stack. */
+export function loadBranch(owner: string, repo: string, branch: string) {
+  return loadBranchFrom(github, owner, repo, branch);
 }
 
 /**

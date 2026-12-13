@@ -55,6 +55,22 @@ export async function loadPull(
   return { pull, loaded: await loadStack(source, owner, repo, String(pull.stack.number)) };
 }
 
+/**
+ * The pull request from `branch` and, if it's in one, its stack. Prefers an
+ * open pull request, else the newest closed or merged one.
+ */
+export async function loadBranch(
+  source: StackSource,
+  owner: string,
+  repo: string,
+  branch: string,
+) {
+  const open = await source.getBranchPulls(owner, repo, branch, "open");
+  const [pull] = open.length ? open : await source.getBranchPulls(owner, repo, branch, "closed");
+  if (!pull) throw new GitHubError(404, `No pull request from branch ${branch}`);
+  return loadPull(source, owner, repo, String(pull.number));
+}
+
 export function pullStatus(pr: PullRequest) {
   if (pr.merged_at) return "merged";
   if (pr.state === "closed") return "closed";

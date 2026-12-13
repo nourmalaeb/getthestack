@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const STACK = "/:owner/:repo/stacks/:number(\\d+)";
 const PULL = "/:owner/:repo/pull/:number(\\d+)";
+// A branch name can have slashes in it, so it's the rest of the path.
+const BRANCH = "/:owner/:repo/branch/:name+";
 const WANTS_MARKDOWN = [{ type: "header" as const, key: "accept", value: ".*text/markdown.*" }];
 
 const nextConfig: NextConfig = {
@@ -17,6 +19,13 @@ const nextConfig: NextConfig = {
       {
         source: "/:owner/:repo/stack/:number(\\d+)\\.:format(md|json)",
         destination: "/:owner/:repo/stacks/:number.:format",
+        permanent: false,
+      },
+      // Mirrors github.com/{owner}/{repo}/tree/{branch}. The whole rest of
+      // the path is taken as the branch name.
+      {
+        source: "/:owner/:repo/tree/:name+",
+        destination: "/:owner/:repo/branch/:name+",
         permanent: false,
       },
     ];
@@ -51,6 +60,17 @@ const nextConfig: NextConfig = {
         source: PULL,
         has: WANTS_MARKDOWN,
         destination: "/:owner/:repo/pull/:number/markdown",
+      },
+      // A branch: the stack its pull request is in. A name ending in .md or
+      // .json is read as asking for that format.
+      {
+        source: "/:owner/:repo/branch/:name(.+)\\.:format(json|md)",
+        destination: "/:owner/:repo/branch-lookup/:format/:name",
+      },
+      {
+        source: BRANCH,
+        has: WANTS_MARKDOWN,
+        destination: "/:owner/:repo/branch-lookup/md/:name+",
       },
     ];
   },
