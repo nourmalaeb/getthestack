@@ -1,5 +1,6 @@
 import {
   GitHubError,
+  InvalidOption,
   type PullRequest,
   type Stack,
   type StackSource,
@@ -61,6 +62,35 @@ export function pullStatus(pr: PullRequest) {
   return "open";
 }
 
+/** How to render a stack. Each route maps its query parameters onto these. */
+export type StackOptions = {
+  /** The pull request the reader is looking at, by number. */
+  focus?: number;
+};
+
+export type Focus = {
+  number: number;
+  /** 1 is the bottom of the stack. */
+  position: number;
+  /** The pull request below it, or null at the bottom. */
+  below: PullRequest | null;
+  /** The pull request above it, or null at the top. */
+  above: PullRequest | null;
+};
+
+/** Where the focused pull request sits. Throws if it isn't in the stack. */
+export function findFocus({ pulls }: LoadedStack, focus: number | undefined): Focus | null {
+  if (focus === undefined) return null;
+  const i = pulls.findIndex((p) => p.number === focus);
+  if (i === -1) throw new InvalidOption("focus", `Pull request #${focus} isn't in this stack`);
+  return {
+    number: focus,
+    position: i + 1,
+    below: pulls[i - 1] ?? null,
+    above: pulls[i + 1] ?? null,
+  };
+}
+
 /** GitHub's casing of owner/repo, not whatever was typed in the URL. */
 function canonicalRepo(pr: PullRequest | undefined, owner: string, repo: string) {
   const [o, r] = pr?.base.repo.full_name.split("/") ?? [owner, repo];
@@ -86,13 +116,17 @@ function pullToJson(pr: PullRequest) {
 }
 
 /** The stack as JSON: a trimmed, stable shape rather than GitHub's raw responses. */
-export function stackToJson({ owner, repo, stack, pulls }: LoadedStack) {
+export function stackToJson(loaded: LoadedStack, options: StackOptions = {}) {
+  const { owner, repo, stack, pulls } = loaded;
+  const focus = findFocus(loaded, options.focus);
   return {
     ...canonicalRepo(pulls[0], owner, repo),
     number: stack.number,
     open: stack.open,
     base: stack.base.ref,
     created_at: stack.created_at,
+    // The pull request the reader is looking at, if they said.
+    focus: focus && { number: focus.number, position: focus.position },
     // Bottom of the stack (merges first) to top.
     pull_requests: pulls.map((pr, i) => ({ position: i + 1, ...pullToJson(pr) })),
   };
@@ -107,7 +141,8 @@ export function pullLookupToJson(
   repo: string,
   { pull, loaded }: { pull: PullRequest; loaded: LoadedStack | null },
 ) {
-  if (loaded) return { stacked: true as const, ...stackToJson(loaded) };
+  // A pull request looked up by number is the one the reader is looking at.
+  if (loaded) return { stacked: true as const, ...stackToJson(loaded, { focus: pull.number }) };
   return {
     stacked: false as const,
     ...canonicalRepo(pull, owner, repo),
