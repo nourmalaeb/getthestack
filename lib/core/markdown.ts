@@ -1,5 +1,5 @@
-import type { PullRequest } from "@/lib/github";
-import { pullStatus, type LoadedStack } from "@/lib/stack";
+import { type LoadedStack, pullStatus } from "./stack";
+import type { PullRequest } from "./types";
 
 const STATUS_LABEL = {
   merged: "Merged",
