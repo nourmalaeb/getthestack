@@ -1,4 +1,5 @@
 import { type Focus, findFocus, type LoadedStack, lookupFocus, pullStatus, type StackOptions } from "./stack";
+import { type Bodies, containDescription, selectDescription } from "./description";
 import type { PullRequest } from "./types";
 
 const STATUS_LABEL = {
@@ -25,16 +26,41 @@ export function stackToMarkdown(loaded: LoadedStack, options: StackOptions = {})
     `Repository: https://github.com/${owner}/${repo}`,
     "",
     `Pull requests are listed bottom to top, in merge order. The first targets ${code(stack.base.ref)}, and each later one builds on the one before it.`,
+    "",
+    ...summaryTable(pulls),
   ];
 
   pulls.forEach((pr, i) => {
     lines.push(
       "",
-      ...pullToMarkdown(pr, { at: i + 1, size: pulls.length }, pr.number === focus?.number),
+      ...pullToMarkdown(pr, {
+        position: { at: i + 1, size: pulls.length },
+        focused: pr.number === focus?.number,
+        bodies: options.bodies,
+      }),
     );
   });
 
   return lines.join("\n") + "\n";
+}
+
+/** The whole stack in one table, so a reader can stop before the details. */
+function summaryTable(pulls: PullRequest[]) {
+  return [
+    "| # | Pull request | Title | Status | Branch |",
+    "| --- | --- | --- | --- | --- |",
+    ...pulls.map(
+      (pr, i) =>
+        `| ${i + 1} | #${pr.number} | ${cell(pr.title)} | ${STATUS_LABEL[pullStatus(pr)]} | ${cell(
+          `${code(pr.head.ref)} → ${code(pr.base.ref)}`,
+        )} |`,
+    ),
+  ];
+}
+
+/** Text that can't end a table cell early or break the row. */
+function cell(text: string) {
+  return text.replace(/\s+/g, " ").replace(/\|/g, "\\|");
 }
 
 /** E.g. "You are looking at #3, layer 2 of 5. It builds on #2, and #4 builds on it." */
@@ -53,26 +79,33 @@ export function pullLookupToMarkdown(
   owner: string,
   repo: string,
   { pull, loaded }: { pull: PullRequest; loaded: LoadedStack | null },
+  options: StackOptions = {},
 ) {
-  if (loaded) return stackToMarkdown(loaded, { focus: lookupFocus(loaded, pull) });
+  if (loaded) return stackToMarkdown(loaded, { ...options, focus: lookupFocus(loaded, pull) });
   const lines = [
     `# #${pull.number} · ${owner}/${repo}`,
     "",
     "This pull request isn't part of a stack.",
     "",
-    ...pullToMarkdown(pull),
+    ...pullToMarkdown(pull, { bodies: options.bodies }),
   ];
   return lines.join("\n") + "\n";
 }
 
-/**
- * A pull request's section. `position` is its place in a stack, if any;
- * `focused` marks the one the reader is looking at.
- */
+/** A pull request's section. */
 function pullToMarkdown(
   pr: PullRequest,
-  position?: { at: number; size: number },
-  focused = false,
+  {
+    position,
+    focused = false,
+    bodies = "full",
+  }: {
+    /** Its place in a stack, if it's in one. */
+    position?: { at: number; size: number };
+    /** It's the one the reader is looking at. */
+    focused?: boolean;
+    bodies?: Bodies;
+  },
 ) {
   const comments = pr.comments + pr.review_comments;
   const lines = position
@@ -93,9 +126,12 @@ function pullToMarkdown(
     `- Files changed: ${pr.html_url}/files`,
   );
 
-  const body = pr.body?.replace(/\r\n?/g, "\n").trim();
-  const description = body && containDescription(body, 3).trim();
-  if (description) lines.push("", "### Description", "", description);
+  const selected = selectDescription(pr.body, bodies);
+  const description = selected && containDescription(selected.text, 3).trim();
+  if (description) {
+    lines.push("", "### Description", "", description);
+    if (selected.trimmed) lines.push("", `_First paragraph only. Full description: ${pr.html_url}_`);
+  }
   return lines;
 }
 
@@ -116,91 +152,4 @@ function code(text: string) {
   const ticks = "`".repeat(Math.max(0, ...runs.map((r) => r.length)) + 1);
   const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
   return `${ticks}${pad}${text}${pad}${ticks}`;
-}
-
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const SETEXT_UNDERLINE = /^ {0,3}(=+|-+)[ \t]*$/;
-// Lines that can't be the text of a setext heading: blank, indented code, or
-// the start of another block (heading, quote, list item, fence).
-const NOT_PARAGRAPH =
-  /^(\s*$| {4}|\t| {0,3}(#|>|[-*+][ \t]|\d{1,9}[.)][ \t]|`{3}|~{3}))/;
-
-/**
- * Keeps a PR description from breaking the document around it: pushes its
- * headings (ATX and setext) below ours, drops HTML comments the rendered page
- * would hide, and closes a code fence left open. Fenced code is left alone.
- */
-function containDescription(markdown: string, by: number) {
-  const out: string[] = [];
-  let fence: string | null = null;
-  let inComment = false;
-
-  for (const raw of markdown.split("\n")) {
-    if (fence) {
-      const close = raw.match(FENCE);
-      if (
-        close &&
-        close[1][0] === fence[0] &&
-        close[1].length >= fence.length &&
-        raw.trim() === close[1]
-      ) {
-        fence = null;
-      }
-      out.push(raw);
-      continue;
-    }
-
-    let line;
-    [line, inComment] = stripComments(raw, inComment);
-    // Drop lines that held nothing but a comment.
-    if (line !== raw && !line.trim()) continue;
-
-    const open = line.match(FENCE);
-    if (open) {
-      fence = open[1];
-      out.push(line);
-      continue;
-    }
-
-    const underline = line.match(SETEXT_UNDERLINE);
-    const prev = out.at(-1);
-    if (underline && prev !== undefined && !NOT_PARAGRAPH.test(prev)) {
-      const level = underline[1][0] === "=" ? 1 : 2;
-      out[out.length - 1] = `${"#".repeat(level + by)} ${prev.trim()}`;
-      continue;
-    }
-
-    out.push(
-      line.replace(/^( {0,3})(#{1,6})(?=\s|$)/, (_, indent, hashes) =>
-        indent + "#".repeat(Math.min(6, hashes.length + by)),
-      ),
-    );
-  }
-
-  if (fence) out.push(fence);
-  return out.join("\n");
-}
-
-/**
- * Removes <!-- … --> from a line, carrying an unclosed comment over to the
- * next. Like GitHub's renderer, an unclosed comment hides everything after it.
- */
-function stripComments(line: string, inComment: boolean): [string, boolean] {
-  let rest = line;
-  let kept = "";
-  while (rest) {
-    if (inComment) {
-      const end = rest.indexOf("-->");
-      if (end === -1) return [kept, true];
-      rest = rest.slice(end + 3);
-      inComment = false;
-    } else {
-      const start = rest.indexOf("<!--");
-      if (start === -1) return [kept + rest, false];
-      kept += rest.slice(0, start);
-      rest = rest.slice(start + 4);
-      inComment = true;
-    }
-  }
-  return [kept, inComment];
 }
