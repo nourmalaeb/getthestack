@@ -3,16 +3,16 @@
 import { useRef, useState } from "react";
 
 /**
- * Copies either the absolute URL for `href` (a path on this site) or the
- * text it serves.
+ * Copies the absolute URL for `href` (a path on this site), the text it
+ * serves, or `text` as given.
  */
 export function CopyButton({
-  href,
-  copy,
   children,
-}: {
-  href: string;
-  copy: "url" | "content";
+  ...what
+}: (
+  | { copy: "url" | "content"; href: string }
+  | { copy: "text"; text: string }
+) & {
   children: React.ReactNode;
 }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -20,10 +20,12 @@ export function CopyButton({
 
   async function onClick() {
     try {
-      if (copy === "url") {
-        await navigator.clipboard.writeText(new URL(href, location.origin).href);
+      if (what.copy === "text") {
+        await navigator.clipboard.writeText(what.text);
+      } else if (what.copy === "url") {
+        await navigator.clipboard.writeText(new URL(what.href, location.origin).href);
       } else {
-        await copyFetched(href);
+        await copyFetched(what.href);
       }
       setState("copied");
     } catch {
@@ -39,7 +41,7 @@ export function CopyButton({
     <button
       type="button"
       onClick={onClick}
-      className="rounded-md border border-neutral-200 px-2 py-0.5 text-xs text-secondary transition-colors hover:border-neutral-400 hover:text-foreground dark:border-neutral-800 dark:text-secondary dark:hover:border-neutral-600"
+      className="whitespace-nowrap rounded-md border border-neutral-200 px-2 py-0.5 text-xs text-secondary transition-colors hover:border-neutral-400 hover:text-foreground dark:border-neutral-800 dark:text-secondary dark:hover:border-neutral-600"
     >
       {/* aria-live so screen readers hear the result, not just the click. */}
       <span aria-live="polite">

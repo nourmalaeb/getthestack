@@ -70,6 +70,9 @@ export default async function StackPage(props: Props) {
   const markdownHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stacks/${stack.number}.md${
     focus ? `?focus=${focus}` : ""
   }`;
+  // Any pull request in the stack identifies it; the top one is the least
+  // likely to have merged and gone.
+  const checkout = `gh stack checkout ${(pulls.at(-1) ?? pulls[0])?.html_url ?? stack.number}`;
 
   return (
     <main className="mx-auto w-full max-w-3xl py-10">
@@ -85,7 +88,7 @@ export default async function StackPage(props: Props) {
             {owner}/{repo}
           </a>
           {/* For pasting into an LLM or agent. */}
-          <span className="flex items-center gap-1.5 text-xs text-secondary">
+          <span className="flex flex-wrap items-center gap-1.5 text-xs text-secondary">
             <a href={markdownHref} className="hover:text-foreground hover:underline">
               Markdown
             </a>
@@ -94,6 +97,9 @@ export default async function StackPage(props: Props) {
             </CopyButton>
             <CopyButton href={markdownHref} copy="content">
               Copy markdown
+            </CopyButton>
+            <CopyButton copy="text" text={checkout}>
+              <span title={checkout}>Copy checkout</span>
             </CopyButton>
           </span>
         </div>
@@ -135,7 +141,8 @@ export default async function StackPage(props: Props) {
 
       <StackList
         items={topDown.map((pr, i) => (
-          <li key={pr.number}>
+          // An anchor per layer, e.g. #layer-2, to link straight to it.
+          <li key={pr.number} id={`layer-${pulls.length - i}`} className="scroll-mt-4">
             <PullCard
               pr={pr}
               position={pulls.length - i}
@@ -274,15 +281,19 @@ function PullCard({
         className="shrink-0 pt-0.5 text-right font-mono text-sm text-secondary"
         style={{ width: numberColumnWidth(size) }}
       >
-        <span
+        {/* Links to this layer's anchor, so it can be copied and shared. */}
+        <a
+          href={`#layer-${position}`}
           aria-hidden
+          tabIndex={-1}
+          title={`Link to layer ${position}`}
           // Solid, not gradient: readable, and still there when printed.
-          className={
-            isTop ? "font-semibold text-fuchsia-600 dark:text-fuchsia-400" : undefined
-          }
+          className={`hover:underline ${
+            isTop ? "font-semibold text-fuchsia-600 dark:text-fuchsia-400" : ""
+          }`}
         >
           {position}
-        </span>
+        </a>
         <span className="sr-only">
           {`Position ${position} of ${size}${
             size === 1
