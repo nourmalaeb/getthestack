@@ -246,19 +246,21 @@ export async function getReadiness(owner: string, repo: string, pulls: PullReque
   }`;
   const { data: res, fetchedAt } = await ghFetched<{
     data?: { repository: Record<string, GraphQLPull | null> | null };
-    errors?: { message: string }[];
+    errors?: { message: string; path?: (string | number)[] }[];
   }>("/graphql", {
     body: { query, variables: { owner, repo } },
     tags: pulls.map((p) => cacheTag.pull(owner, repo, p.number)),
   });
-  // Errors can come with partial data, e.g. a base branch that's gone.
   const repository = res.data?.repository;
   if (!repository) throw new GitHubError(502, res.errors?.[0]?.message ?? "GitHub GraphQL failed");
+  // Errors can come with partial data, the failed fields null. A null field
+  // would read as a real value (no CI, say), so drop those pull requests.
+  const failed = new Set(res.errors?.map((e) => e.path?.[1]));
 
   const readiness = new Map<number, Readiness>();
   for (const { number } of pulls) {
     const pr = repository[`p${number}`];
-    if (!pr) continue;
+    if (!pr || failed.has(`p${number}`)) continue;
     const rollup = pr.commits.nodes[0]?.commit.statusCheckRollup;
     const compare = pr.baseRef?.compare;
     readiness.set(number, {
