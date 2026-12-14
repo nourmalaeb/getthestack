@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { assertRepo, isValidOwner } from "./core/repo";
 import { pullField, pullNodes, type RepositoryResponse, repositoryQuery } from "./core/graphql";
 import { parseReadiness, readinessQuery, type ReadinessResponse } from "./core/readiness";
+import { pullStack } from "./core/stack";
 import { DiffTooLarge, GitHubError, type PullRequest, type Stack } from "./core/types";
 import { API, getGitHubToken, invalidateGitHubToken } from "./github-token";
 
@@ -306,15 +307,26 @@ export async function getCompareDiff(owner: string, repo: string, base: string, 
 
 export async function getPull(owner: string, repo: string, number: number) {
   assertRepo(owner, repo);
-  // full+json adds body_html alongside the raw markdown body.
-  const { data: pr, fetchedAt } = await ghFetched<PullRequest>(
-    `/repos/${owner}/${repo}/pulls/${number}`,
-    { accept: "application/vnd.github.full+json", tags: [cacheTag.pull(owner, repo, number)] },
-  );
+  const tags = [cacheTag.pull(owner, repo, number)];
+  const [{ data: pr, fetchedAt }, stacks] = await Promise.all([
+    // full+json adds body_html alongside the raw markdown body.
+    ghFetched<PullRequest>(`/repos/${owner}/${repo}/pulls/${number}`, {
+      accept: "application/vnd.github.full+json",
+      tags,
+    }),
+    // The pull request doesn't say which stack it's in.
+    ghFetched<Stack[]>(`/repos/${owner}/${repo}/stacks?pull_request=${number}`, {
+      tags: [...tags, cacheTag.stacks(owner, repo)],
+    }),
+  ]);
   // Only public repos are supported. The token may be able to read private
   // ones, so don't rely on GitHub to hide them.
   if (pr.base.repo.private) throw new GitHubError(404, "Not found");
-  return { ...pr, fetched_at: fetchedAt };
+  return {
+    ...pr,
+    stack: pr.stack ?? pullStack(stacks.data, number),
+    fetched_at: [fetchedAt, stacks.fetchedAt].sort()[0],
+  };
 }
 
 /**

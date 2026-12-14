@@ -130,12 +130,16 @@ export type PullRequest = {
    * Null when it's closed or merged, or the source couldn't get it.
    */
   readiness?: Readiness | null;
+  /**
+   * Its stack. GitHub used to give this with the pull request, and no longer
+   * does; sources fill it in from the stack that lists it (see pullStack).
+   */
   stack?: {
     id: number;
     number: number;
     position: number;
     size: number;
-    base: { ref: string; sha: string };
+    base: { ref: string };
   } | null;
 };
 

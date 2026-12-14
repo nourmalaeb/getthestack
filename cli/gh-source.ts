@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { parseReadiness, readinessQuery, type ReadinessResponse } from "../lib/core/readiness";
 import { assertRepo } from "../lib/core/repo";
+import { pullStack } from "../lib/core/stack";
 import { GitHubError, type PullRequest, type Stack, type StackSource } from "../lib/core/types";
 
 /** Pull request bodies can be long, and a stack has several. */
@@ -51,12 +52,13 @@ export const ghSource: StackSource = {
 
   async getPull(owner, repo, number) {
     assertRepo(owner, repo);
-    // full+json adds body_html alongside the raw Markdown body.
-    const pr = await api<PullRequest>(
-      `/repos/${owner}/${repo}/pulls/${number}`,
-      "application/vnd.github.full+json",
-    );
-    return { ...pr, fetched_at: now() };
+    const [pr, stacks] = await Promise.all([
+      // full+json adds body_html alongside the raw Markdown body.
+      api<PullRequest>(`/repos/${owner}/${repo}/pulls/${number}`, "application/vnd.github.full+json"),
+      // The pull request doesn't say which stack it's in.
+      api<Stack[]>(`/repos/${owner}/${repo}/stacks?pull_request=${number}`),
+    ]);
+    return { ...pr, stack: pr.stack ?? pullStack(stacks, number), fetched_at: now() };
   },
 
   async getBranchPulls(owner, repo, branch, state) {

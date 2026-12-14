@@ -72,6 +72,18 @@ async function withReadiness(
 }
 
 /** A pull request and its stack, or null for `loaded` if it isn't in one. */
+/**
+ * Pull request `number`'s place in the first of `stacks` that lists it
+ * (GitHub's stacks?pull_request= answer), or null.
+ */
+export function pullStack(stacks: Stack[], number: number): PullRequest["stack"] {
+  for (const { id, number: n, base, pull_requests } of stacks) {
+    const i = pull_requests.findIndex((p) => p.number === number);
+    if (i !== -1) return { id, number: n, position: i + 1, size: pull_requests.length, base };
+  }
+  return null;
+}
+
 export type PullLookup = { pull: PullRequest; loaded: LoadedStack | null };
 
 /**
