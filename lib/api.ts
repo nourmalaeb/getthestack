@@ -1,8 +1,15 @@
 import "server-only";
 import type { NextRequest } from "next/server";
 import { BODIES, type Bodies } from "@/lib/core/description";
-import type { StackOptions } from "@/lib/core/stack";
-import type { Freshness } from "@/lib/stack";
+import {
+  isStackState,
+  STACK_STATES,
+  type StackList,
+  type StackOptions,
+  type StackState,
+} from "@/lib/core/stack";
+import { isValidOwner } from "@/lib/github";
+import type { Freshness, ListFilter } from "@/lib/stack";
 import { DiffTooLarge, GitHubError, InvalidOption, StackPullMissing } from "@/lib/core/types";
 
 /** Stable, machine-readable reasons a data route failed. */
@@ -166,31 +173,42 @@ function markdownResponse(req: Request, markdown: string) {
 }
 
 /** How a data route renders what it loaded: as JSON, or as Markdown. */
-type Render<T> =
-  | { json: (data: T, options: StackOptions) => unknown }
-  | { md: (data: T, options: StackOptions) => string };
+type Render<T, O = StackOptions> =
+  | { json: (data: T, options: O) => unknown }
+  | { md: (data: T, options: O) => string };
 
 /**
- * A data route's whole response: reads the query parameters, loads, and
- * renders, or answers with the error. `notFound` names what a 404 couldn't
- * find. CORS headers come from next.config.ts.
+ * A data route's whole response: reads the query parameters with `parse`,
+ * loads, and renders, or answers with the error. `notFound` names what a 404
+ * couldn't find. CORS headers come from next.config.ts.
  */
-export async function dataRoute<T>(
+async function respond<T, O>(
   req: NextRequest,
-  load: (freshness: Freshness) => Promise<T>,
-  render: Render<T>,
+  parse: (params: URLSearchParams) => O,
+  load: (options: O, freshness: Freshness) => Promise<T>,
+  render: Render<T, O>,
   notFound?: string,
 ) {
   try {
     const params = req.nextUrl.searchParams;
-    const options = stackOptions(params);
-    const data = await load(freshness(params));
+    const options = parse(params);
+    const data = await load(options, freshness(params));
     return "json" in render
       ? jsonResponse(req, render.json(data, options))
       : markdownResponse(req, render.md(data, options));
   } catch (e) {
     return errorResponse(e, "json" in render ? "json" : "text", notFound);
   }
+}
+
+/** A stack or pull request's data route: ?focus=, ?bodies=, ?threads=, ?fields=. */
+export function dataRoute<T>(
+  req: NextRequest,
+  load: (freshness: Freshness) => Promise<T>,
+  render: Render<T>,
+  notFound?: string,
+) {
+  return respond(req, stackOptions, (_, fresh) => load(fresh), render, notFound);
 }
 
 /**
@@ -209,4 +227,34 @@ export async function diffRoute(
   } catch (e) {
     return errorResponse(e, "text", notFound);
   }
+}
+
+/**
+ * The stack list's ?state= and ?author= (a login, with or without its @).
+ * Throws InvalidOption for a bad one, unless `lenient`, when it's ignored.
+ */
+export function listFilter(
+  params: URLSearchParams,
+  { defaultState = "all", lenient = false }: { defaultState?: StackState; lenient?: boolean } = {},
+): ListFilter {
+  const state = params.get("state") || defaultState;
+  const author = params.get("author")?.trim().replace(/^@/, "") || undefined;
+  const badState = !isStackState(state);
+  const badAuthor = author !== undefined && !isValidOwner(author);
+  if (!lenient && badState) {
+    throw new InvalidOption("state", `state must be one of ${STACK_STATES.join(", ")}`);
+  }
+  if (!lenient && badAuthor) {
+    throw new InvalidOption("author", `author must be a GitHub login, not ${JSON.stringify(author)}`);
+  }
+  return { state: badState ? defaultState : state, author: badAuthor ? undefined : author };
+}
+
+/** The stack list's data route. */
+export function listRoute(
+  req: NextRequest,
+  load: (filter: ListFilter, freshness: Freshness) => Promise<StackList>,
+  render: Render<StackList, ListFilter>,
+) {
+  return respond(req, listFilter, load, render, "Repository not found");
 }

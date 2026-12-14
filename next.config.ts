@@ -43,6 +43,11 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      // A repo's stacks.
+      {
+        source: "/:owner/:repo/stacks\\.:format(json|md)",
+        destination: "/:owner/:repo/stacks/list/:format",
+      },
       {
         source: `${STACK}\\.md`,
         destination: "/:owner/:repo/stacks/:number/markdown",
@@ -108,6 +113,7 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
+      { source: "/:owner/:repo/stacks\\.:format(json|md)", headers: CORS },
       { source: `${STACK}\\.:format(md|json|diff)`, headers: CORS },
       { source: `${STACK}/:position(\\d+)\\.diff`, headers: CORS },
       { source: `${PULL}\\.:format(md|json|diff)`, headers: CORS },

@@ -16,6 +16,7 @@ const REVALIDATE_SECONDS = 60;
 export const cacheTag = {
   stack: (owner: string, repo: string, n: number) => `stack:${owner}/${repo}/${n}`.toLowerCase(),
   pull: (owner: string, repo: string, n: number) => `pull:${owner}/${repo}/${n}`.toLowerCase(),
+  stacks: (owner: string, repo: string) => `stacks:${owner}/${repo}`.toLowerCase(),
   branch: (owner: string, repo: string, branch: string) =>
     // Tags are capped at 256 characters, and owner, repo and branch together
     // can be longer. A hash keeps every branch's tag short and its own.
@@ -95,7 +96,7 @@ async function ghResponse(
 /** A GitHub API response's JSON, and when GitHub sent it. */
 async function ghFetched<T>(path: string, options?: Options) {
   const { res, fetchedAt } = await ghResponse(path, options);
-  return { data: (await res.json()) as T, fetchedAt };
+  return { data: (await res.json()) as T, fetchedAt, link: res.headers.get("link") };
 }
 
 /**
@@ -182,6 +183,77 @@ export async function getStack(owner: string, repo: string, number: number) {
     tags: [cacheTag.stack(owner, repo, number)],
   });
   return { ...data, fetched_at: fetchedAt };
+}
+
+/** Pages of stacks to read, 100 a page. Past this, a list says it's incomplete. */
+const MAX_STACK_PAGES = 10;
+
+/**
+ * A public repo's stacks, newest first. GitHub has no filters for them, so
+ * this is all of them, up to MAX_STACK_PAGES pages read at once.
+ */
+export async function getStacks(owner: string, repo: string) {
+  assertRepo(owner, repo);
+  await getRepo(owner, repo);
+  const page = (n: number) =>
+    ghFetched<Stack[]>(`/repos/${owner}/${repo}/stacks?per_page=100&page=${n}`, {
+      tags: [cacheTag.stacks(owner, repo)],
+    });
+  const first = await page(1);
+  // Link: <...&page=5>; rel="last" says how many pages there are.
+  const last = Number(first.link?.match(/[?&]page=(\d+)>; rel="last"/)?.[1] ?? 1);
+  const rest = await Promise.all(
+    Array.from({ length: Math.min(last, MAX_STACK_PAGES) - 1 }, (_, i) => page(i + 2)),
+  );
+  const pages = [first, ...rest];
+  // Pages are cached apart, so one fetched after a new stack was made and one
+  // fetched before can share a stack at their edge. Keep it once.
+  const stacks = [...new Map(pages.flatMap((p) => p.data).map((s) => [s.number, s])).values()];
+  return {
+    stacks,
+    complete: last <= MAX_STACK_PAGES,
+    // The oldest page's time, as for a stack.
+    fetched_at: pages.map((p) => p.fetchedAt).sort()[0],
+  };
+}
+
+/**
+ * Who opened each of these pull requests, by number: GraphQL, 100 to a
+ * request, all at once. Null for a deleted account.
+ */
+export async function getPullAuthors(owner: string, repo: string, numbers: number[]) {
+  assertRepo(owner, repo);
+  // In order, so a new pull request changes only the last request and the
+  // rest stay cached.
+  const sorted = [...new Set(numbers)].sort((a, b) => a - b);
+  const chunks = Array.from({ length: Math.ceil(sorted.length / 100) }, (_, i) =>
+    sorted.slice(i * 100, i * 100 + 100),
+  );
+  const results = await Promise.all(
+    chunks.map(async (chunk) => {
+      // Numbers come from GitHub, but they're written into the query.
+      if (!chunk.every(Number.isInteger)) throw new GitHubError(502, "Unexpected pull request");
+      const fields = chunk.map((n) => `p${n}: pullRequest(number: ${n}) { author { login } }`);
+      const { data: res } = await ghFetched<{
+        data?: { repository: Record<string, { author: { login: string } | null } | null> | null };
+        errors?: { message: string }[];
+      }>("/graphql", {
+        body: {
+          query: `query($owner: String!, $repo: String!) {
+            repository(owner: $owner, name: $repo) { ${fields.join("\n")} }
+          }`,
+          variables: { owner, repo },
+        },
+        tags: [cacheTag.stacks(owner, repo)],
+      });
+      const repository = res.data?.repository;
+      if (!repository) {
+        throw new GitHubError(502, res.errors?.[0]?.message ?? "GitHub GraphQL failed");
+      }
+      return chunk.map((n) => [n, repository[`p${n}`]?.author?.login ?? null] as const);
+    }),
+  );
+  return new Map(results.flat());
 }
 
 // The compare API lists at most this many files, with no marker when it stops.
