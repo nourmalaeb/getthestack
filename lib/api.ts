@@ -2,42 +2,35 @@ import "server-only";
 import { GitHubError, StackPullMissing } from "@/lib/core/types";
 
 /** Stable, machine-readable reasons a data route failed. */
-export type ErrorCode = "not_found" | "rate_limited" | "upstream_error";
+type ErrorCode = "not_found" | "rate_limited" | "upstream_error";
 
-/** A failure of one of the data routes, with the status and code to send. */
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public code: ErrorCode,
-    message: string,
-    /** Seconds until it's worth trying again. */
-    public retryAfter?: number,
-  ) {
-    super(message);
-  }
-}
+/** What to send for a failure of one of the data routes. */
+type ApiError = {
+  status: number;
+  code: ErrorCode;
+  message: string;
+  /** Seconds until it's worth trying again. */
+  retryAfter?: number;
+};
 
 /**
- * The ApiError for `e`. A 404 from GitHub becomes `notFound`, which names
+ * What to send for `e`. A 404 from GitHub becomes `notFound`, which names
  * what the route was looking for. Anything that isn't a GitHub failure is a
  * bug, so it's rethrown.
  */
-function toApiError(e: unknown, notFound: string) {
-  if (e instanceof ApiError) return e;
+function toApiError(e: unknown, notFound: string): ApiError {
   if (!(e instanceof GitHubError)) throw e;
-  if (e instanceof StackPullMissing) {
-    return new ApiError(404, "not_found", `Pull request #${e.pull} in the stack not found`);
-  }
-  if (e.status === 404) return new ApiError(404, "not_found", notFound);
+  if (e instanceof StackPullMissing) return { status: 404, code: "not_found", message: e.message };
+  if (e.status === 404) return { status: 404, code: "not_found", message: notFound };
   if (e.retryAfter) {
-    return new ApiError(
-      503,
-      "rate_limited",
-      `GitHub API rate limit exceeded. Try again in ${e.retryAfter} seconds.`,
-      e.retryAfter,
-    );
+    return {
+      status: 503,
+      code: "rate_limited",
+      message: `GitHub API rate limit exceeded. Try again in ${e.retryAfter} seconds.`,
+      retryAfter: e.retryAfter,
+    };
   }
-  return new ApiError(502, "upstream_error", e.message);
+  return { status: 502, code: "upstream_error", message: e.message };
 }
 
 /**
