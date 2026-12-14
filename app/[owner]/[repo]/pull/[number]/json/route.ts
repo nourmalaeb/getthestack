@@ -1,16 +1,18 @@
 import type { NextRequest } from "next/server";
-import { errorResponse } from "@/lib/api";
+import { errorResponse, stackOptions } from "@/lib/api";
 import { loadPull, pullLookupToJson } from "@/lib/stack";
 
 // Served at /{owner}/{repo}/pull/{n}.json (see rewrites in next.config.ts):
 // the stack the pull request is in, or `stacked: false` if it isn't in one.
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   ctx: RouteContext<"/[owner]/[repo]/pull/[number]/json">,
 ) {
   const { owner, repo, number } = await ctx.params;
   try {
-    return Response.json(pullLookupToJson(owner, repo, await loadPull(owner, repo, number)));
+    // ?focus= is ignored: the pull request looked up is the focus.
+    const options = stackOptions(req.nextUrl.searchParams);
+    return Response.json(pullLookupToJson(owner, repo, await loadPull(owner, repo, number), options));
   } catch (e) {
     return errorResponse(e, "json", "Pull request not found");
   }

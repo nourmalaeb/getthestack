@@ -1,4 +1,5 @@
 import "server-only";
+import { BODIES, type Bodies } from "@/lib/core/description";
 import type { StackOptions } from "@/lib/core/stack";
 import { GitHubError, InvalidOption, StackPullMissing } from "@/lib/core/types";
 
@@ -64,9 +65,35 @@ function positiveInteger(params: URLSearchParams, name: string) {
   return n;
 }
 
-/** The stack routes' query parameters. Throws InvalidOption for a bad one. */
+function bodies(params: URLSearchParams) {
+  const value = params.get("bodies");
+  if (value === null) return undefined;
+  if (!(BODIES as readonly string[]).includes(value)) {
+    throw new InvalidOption("bodies", `bodies must be one of ${BODIES.join(", ")}`);
+  }
+  return value as Bodies;
+}
+
+/** A comma-separated list, e.g. ?fields=number,status. Checked when used. */
+function list(params: URLSearchParams, name: string) {
+  const value = params.get(name);
+  if (value === null) return undefined;
+  return value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * The data routes' query parameters: ?focus=, ?bodies= and ?fields= (JSON
+ * only). Throws InvalidOption for a bad one.
+ */
 export function stackOptions(params: URLSearchParams): StackOptions {
-  return { focus: positiveInteger(params, "focus") };
+  return {
+    focus: positiveInteger(params, "focus"),
+    bodies: bodies(params),
+    fields: list(params, "fields"),
+  };
 }
 
 /**

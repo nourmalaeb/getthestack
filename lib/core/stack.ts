@@ -1,3 +1,4 @@
+import { type Bodies, selectDescription } from "./description";
 import {
   GitHubError,
   InvalidOption,
@@ -82,6 +83,10 @@ export function pullStatus(pr: PullRequest) {
 export type StackOptions = {
   /** The pull request the reader is looking at, by number. */
   focus?: number;
+  /** How much of each description to include. Defaults to "full". */
+  bodies?: Bodies;
+  /** JSON only: the fields to keep for each pull request. Defaults to all. */
+  fields?: string[];
 };
 
 export type Focus = {
@@ -122,7 +127,7 @@ function canonicalRepo(pr: PullRequest | undefined, owner: string, repo: string)
   return { owner: o, repo: r };
 }
 
-function pullToJson(pr: PullRequest) {
+function pullToJson(pr: PullRequest, bodies: Bodies = "full") {
   return {
     number: pr.number,
     title: pr.title,
@@ -136,8 +141,40 @@ function pullToJson(pr: PullRequest) {
     comments: pr.comments + pr.review_comments,
     updated_at: pr.updated_at,
     url: pr.html_url,
-    body: pr.body ?? null,
+    body: selectDescription(pr.body, bodies)?.text ?? null,
   };
+}
+
+/** The fields each pull request has in the JSON, for ?fields= to choose from. */
+export const PULL_FIELDS = [
+  "position",
+  "number",
+  "title",
+  "status",
+  "author",
+  "head",
+  "base",
+  "additions",
+  "deletions",
+  "changed_files",
+  "comments",
+  "updated_at",
+  "url",
+  "body",
+] as const;
+
+/** Only `fields` of a pull request's JSON, or all of it without. */
+function pick<T extends Record<string, unknown>>(json: T, fields: string[] | undefined) {
+  if (!fields) return json;
+  for (const field of fields) {
+    if (!(PULL_FIELDS as readonly string[]).includes(field)) {
+      throw new InvalidOption(
+        "fields",
+        `Unknown field ${JSON.stringify(field)}. Fields: ${PULL_FIELDS.join(", ")}`,
+      );
+    }
+  }
+  return Object.fromEntries(fields.map((f) => [f, json[f]]));
 }
 
 /** The stack as JSON: a trimmed, stable shape rather than GitHub's raw responses. */
@@ -153,7 +190,9 @@ export function stackToJson(loaded: LoadedStack, options: StackOptions = {}) {
     // The pull request the reader is looking at, if they said.
     focus: focus && { number: focus.number, position: focus.position },
     // Bottom of the stack (merges first) to top.
-    pull_requests: pulls.map((pr, i) => ({ position: i + 1, ...pullToJson(pr) })),
+    pull_requests: pulls.map((pr, i) =>
+      pick({ position: i + 1, ...pullToJson(pr, options.bodies) }, options.fields),
+    ),
   };
 }
 
@@ -165,13 +204,16 @@ export function pullLookupToJson(
   owner: string,
   repo: string,
   { pull, loaded }: { pull: PullRequest; loaded: LoadedStack | null },
+  options: StackOptions = {},
 ) {
   if (loaded) {
-    return { stacked: true as const, ...stackToJson(loaded, { focus: lookupFocus(loaded, pull) }) };
+    const focus = lookupFocus(loaded, pull);
+    return { stacked: true as const, ...stackToJson(loaded, { ...options, focus }) };
   }
   return {
     stacked: false as const,
     ...canonicalRepo(pull, owner, repo),
-    pull_request: pullToJson(pull),
+    // No position: it isn't in a stack.
+    pull_request: pick(pullToJson(pull, options.bodies), options.fields),
   };
 }

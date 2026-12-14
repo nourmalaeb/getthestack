@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { NextRequest } from "next/server";
-import { errorResponse, markdownResponse } from "@/lib/api";
+import { errorResponse, markdownResponse, stackOptions } from "@/lib/api";
 import { pullLookupToMarkdown } from "@/lib/core/markdown";
 import { loadBranch, pullLookupToJson } from "@/lib/stack";
 
@@ -8,17 +8,19 @@ import { loadBranch, pullLookupToJson } from "@/lib/stack";
 // itself when the request prefers text/markdown (see rewrites in
 // next.config.ts): the stack the branch's pull request is in, focused on it.
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   ctx: RouteContext<"/[owner]/[repo]/branch-lookup/[format]/[...name]">,
 ) {
   const { owner, repo, format, name } = await ctx.params;
   if (format !== "json" && format !== "md") notFound();
   const branch = name.join("/");
   try {
+    // ?focus= is ignored: the pull request looked up is the focus.
+    const options = stackOptions(req.nextUrl.searchParams);
     const lookup = await loadBranch(owner, repo, branch);
     return format === "json"
-      ? Response.json(pullLookupToJson(owner, repo, lookup))
-      : markdownResponse(pullLookupToMarkdown(owner, repo, lookup));
+      ? Response.json(pullLookupToJson(owner, repo, lookup, options))
+      : markdownResponse(pullLookupToMarkdown(owner, repo, lookup, options));
   } catch (e) {
     const notFound = `No pull request from branch ${branch}`;
     return errorResponse(e, format === "json" ? "json" : "text", notFound);
