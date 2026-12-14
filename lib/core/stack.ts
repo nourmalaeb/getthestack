@@ -4,6 +4,7 @@ import {
   InvalidOption,
   NoBranchPull,
   type PullRequest,
+  type Readiness,
   type Stack,
   type StackSource,
   StackPullMissing,
@@ -23,12 +24,16 @@ function toNumber(number: string, what: string) {
   return n;
 }
 
-/** Loads a stack and its pull requests, ordered bottom (closest to base) to top. */
+/**
+ * Loads a stack and its pull requests, ordered bottom (closest to base) to
+ * top. `readiness: false` skips their merge state, a GraphQL request.
+ */
 export async function loadStack(
   source: StackSource,
   owner: string,
   repo: string,
   number: string,
+  { readiness = true }: { readiness?: boolean } = {},
 ): Promise<LoadedStack> {
   const stack = await source.getStack(owner, repo, toNumber(number, "stack"));
   const pulls = await Promise.all(
@@ -39,7 +44,30 @@ export async function loadStack(
       }),
     ),
   );
-  return { owner, repo, stack, pulls };
+  if (!readiness) return { owner, repo, stack, pulls };
+  return { owner, repo, stack, pulls: await withReadiness(source, owner, repo, pulls) };
+}
+
+/**
+ * `pulls` with readiness on the open ones. It's extra, so if GitHub won't
+ * give it (rate limited, say) the pull requests are still worth showing.
+ */
+async function withReadiness(
+  source: StackSource,
+  owner: string,
+  repo: string,
+  pulls: PullRequest[],
+): Promise<PullRequest[]> {
+  const open = pulls.filter((p) => p.state === "open");
+  let readiness = new Map<number, Readiness>();
+  if (open.length) {
+    try {
+      readiness = await source.getReadiness(owner, repo, open);
+    } catch (e) {
+      if (!(e instanceof GitHubError)) throw e;
+    }
+  }
+  return pulls.map((p) => ({ ...p, readiness: readiness.get(p.number) ?? null }));
 }
 
 /** A pull request and its stack, or null for `loaded` if it isn't in one. */
@@ -56,7 +84,10 @@ export async function loadPull(
   number: string,
 ): Promise<PullLookup> {
   const pull = await source.getPull(owner, repo, toNumber(number, "pull request"));
-  if (!pull.stack) return { pull, loaded: null };
+  if (!pull.stack) {
+    const [withState] = await withReadiness(source, owner, repo, [pull]);
+    return { pull: withState, loaded: null };
+  }
   return { pull, loaded: await loadStack(source, owner, repo, String(pull.stack.number)) };
 }
 
@@ -88,7 +119,16 @@ function fetchedAt(...items: ({ fetched_at?: string } | null | undefined)[]) {
 
 /** fetchedAt for a whole stack. */
 export function stackFetchedAt({ stack, pulls }: LoadedStack) {
-  return fetchedAt(stack, ...pulls);
+  return fetchedAt(stack, ...pulls.flatMap(pullData));
+}
+
+/** fetchedAt for a pull request on its own. */
+export function pullFetchedAt(pull: PullRequest) {
+  return fetchedAt(...pullData(pull));
+}
+
+function pullData(pull: PullRequest) {
+  return [pull, pull.readiness];
 }
 
 export function pullStatus(pr: PullRequest) {
@@ -147,13 +187,21 @@ function canonicalRepo(pr: PullRequest | undefined, owner: string, repo: string)
 }
 
 function pullToJson(pr: PullRequest, bodies: Bodies = "full") {
+  const state = pr.readiness;
   return {
     number: pr.number,
     title: pr.title,
     status: pullStatus(pr),
     author: pr.user.login,
     head: pr.head.ref,
+    head_sha: pr.head.sha,
     base: pr.base.ref,
+    merged_at: pr.merged_at,
+    // Open pull requests only; null otherwise, or if GitHub didn't say.
+    checks: state?.checks ?? null,
+    review_decision: state?.review_decision ?? null,
+    mergeable: state?.mergeable ?? null,
+    needs_rebase: state?.needs_rebase ?? null,
     additions: pr.additions,
     deletions: pr.deletions,
     changed_files: pr.changed_files,
@@ -172,7 +220,13 @@ export const PULL_FIELDS = [
   "status",
   "author",
   "head",
+  "head_sha",
   "base",
+  "merged_at",
+  "checks",
+  "review_decision",
+  "mergeable",
+  "needs_rebase",
   "additions",
   "deletions",
   "changed_files",
@@ -234,7 +288,7 @@ export function pullLookupToJson(
   return {
     stacked: false as const,
     ...canonicalRepo(pull, owner, repo),
-    fetched_at: pull.fetched_at ?? null,
+    fetched_at: pullFetchedAt(pull) ?? null,
     // No position: it isn't in a stack.
     pull_request: pick(pullToJson(pull, options.bodies), options.fields),
   };

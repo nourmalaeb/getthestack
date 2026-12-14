@@ -6,6 +6,7 @@ import {
   loadPull as loadPullFrom,
   loadStack as loadFrom,
   type PullLookup,
+  pullFetchedAt,
   stackFetchedAt,
 } from "@/lib/core/stack";
 import { NoBranchPull, type StackSource } from "@/lib/core/types";
@@ -15,6 +16,7 @@ import {
   GitHubError,
   getBranchPulls,
   getPull,
+  getReadiness,
   getStack,
 } from "@/lib/github";
 
@@ -28,7 +30,7 @@ export {
 export { StackPullMissing } from "@/lib/core/types";
 
 /** Public repos only, read with the site's own credentials. */
-const github: StackSource = { getStack, getPull, getBranchPulls };
+const github: StackSource = { getStack, getPull, getBranchPulls, getReadiness };
 
 /**
  * Data at least this old can be fetched again on request (?fresh=1 or the
@@ -83,14 +85,22 @@ function lookupTags(owner: string, repo: string, { pull, loaded }: PullLookup) {
 }
 
 function lookupFetchedAt({ pull, loaded }: PullLookup) {
-  return loaded ? stackFetchedAt(loaded) : pull.fetched_at;
+  return loaded ? stackFetchedAt(loaded) : pullFetchedAt(pull);
 }
 
-/** Loads a stack and its pull requests, ordered bottom (closest to base) to top. */
-export function loadStack(owner: string, repo: string, number: string, options: Freshness = {}) {
+/**
+ * Loads a stack and its pull requests, ordered bottom (closest to base) to
+ * top. `readiness: false` skips their merge state, for callers that don't show it.
+ */
+export function loadStack(
+  owner: string,
+  repo: string,
+  number: string,
+  options: Freshness & { readiness?: boolean } = {},
+) {
   return load(
     options,
-    () => loadFrom(github, owner, repo, number),
+    () => loadFrom(github, owner, repo, number, options),
     (loaded) => ({ tags: stackTags(loaded), fetchedAt: stackFetchedAt(loaded) }),
   );
 }

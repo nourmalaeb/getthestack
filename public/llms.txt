@@ -43,6 +43,13 @@ A stack, from `/stacks/{n}.json` (and from the pull request and branch URLs, wit
   - `number`, `title`, `author` (GitHub login), `url`.
   - `status`: `open`, `draft`, `merged` or `closed` (closed without merging).
   - `head`, `base` (string): the pull request's branch, and the branch it merges into (the previous layer's `head`, or the stack's `base` for position 1).
+  - `head_sha` (string): the head branch's latest commit.
+  - `merged_at` (string, ISO 8601, or null).
+  - What decides whether it can merge, for open pull requests (null for merged or closed ones, or when GitHub didn't say):
+    - `checks`: the CI rollup on `head_sha`: `success`, `failure`, `pending` or `none` (nothing reports).
+    - `review_decision`: `approved`, `changes_requested` or `review_required`. Also null when the repository doesn't require a review.
+    - `mergeable`: `mergeable`, `conflicting` (with its `base`) or `unknown` (GitHub is still working it out; ask again shortly).
+    - `needs_rebase` (boolean): `base` has commits `head` doesn't, e.g. the layer below was pushed to since this one was rebased.
   - `additions`, `deletions`, `changed_files` (number): the pull request's own diff, against its base.
   - `comments` (number): conversation and review comments together.
   - `updated_at` (string, ISO 8601).
@@ -69,7 +76,13 @@ Example, `/nourmalaeb/getthestack/pull/4.json?bodies=first-paragraph`, cut to tw
       "status": "merged",
       "author": "nourmalaeb",
       "head": "llm/markdown",
+      "head_sha": "2834add1b0ec3c1dd5cb68b9671485752b5f1f40",
       "base": "main",
+      "merged_at": "2026-09-24T16:22:30Z",
+      "checks": null,
+      "review_decision": null,
+      "mergeable": null,
+      "needs_rebase": null,
       "additions": 270,
       "deletions": 18,
       "changed_files": 6,
@@ -85,7 +98,13 @@ Example, `/nourmalaeb/getthestack/pull/4.json?bodies=first-paragraph`, cut to tw
       "status": "merged",
       "author": "nourmalaeb",
       "head": "llm/alternate-link",
+      "head_sha": "4027a038e55a5898f17a4d55e62fcd1b733285fe",
       "base": "llm/markdown",
+      "merged_at": "2026-09-24T16:22:31Z",
+      "checks": null,
+      "review_decision": null,
+      "mergeable": null,
+      "needs_rebase": null,
       "additions": 100,
       "deletions": 6,
       "changed_files": 2,

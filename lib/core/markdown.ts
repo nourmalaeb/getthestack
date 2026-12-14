@@ -4,6 +4,7 @@ import {
   type LoadedStack,
   lookupFocus,
   type PullLookup,
+  pullFetchedAt,
   pullStatus,
   type StackOptions,
   stackFetchedAt,
@@ -102,7 +103,7 @@ export function pullLookupToMarkdown(
     "",
     "This pull request isn't part of a stack.",
     "",
-    ...asOf(pull.fetched_at),
+    ...asOf(pullFetchedAt(pull)),
     ...pullToMarkdown(pull, { bodies: options.bodies }),
   ];
   return lines.join("\n") + "\n";
@@ -134,6 +135,7 @@ function pullToMarkdown(
   if (focused) lines.push("- **You are looking at this pull request.**");
   lines.push(
     `- Status: ${STATUS_LABEL[pullStatus(pr)]}`,
+    ...readinessLines(pr),
     `- Author: @${pr.user.login}`,
     `- Branch: ${code(pr.head.ref)} → ${code(pr.base.ref)}`,
     `- Changes: +${pr.additions} −${pr.deletions} across ${count(pr.changed_files, "file")}`,
@@ -147,6 +149,42 @@ function pullToMarkdown(
   if (description) {
     lines.push("", "### Description", "", description);
     if (selected.trimmed) lines.push("", `_First paragraph only. Full description: ${pr.html_url}_`);
+  }
+  return lines;
+}
+
+const CHECKS_LABEL = {
+  success: "passing",
+  failure: "failing",
+  pending: "running",
+  none: "none reported",
+} as const;
+
+const REVIEW_LABEL = {
+  approved: "approved",
+  changes_requested: "changes requested",
+  review_required: "review required",
+} as const;
+
+const MERGEABLE_LABEL = {
+  mergeable: "none",
+  conflicting: "yes, with the base branch",
+  unknown: "not known yet",
+} as const;
+
+/** CI, review and merge state, for an open pull request. */
+function readinessLines(pr: PullRequest) {
+  if (pr.state !== "open") return [];
+  const state = pr.readiness;
+  if (!state) return ["- Merge state: unavailable"];
+  const lines = [
+    `- CI: ${CHECKS_LABEL[state.checks]}`,
+    `- Review: ${state.review_decision ? REVIEW_LABEL[state.review_decision] : "not required"}`,
+    `- Conflicts: ${MERGEABLE_LABEL[state.mergeable]}`,
+  ];
+  if (state.needs_rebase !== null) {
+    const rebase = state.needs_rebase ? `${code(pr.base.ref)} has commits this branch doesn't` : "no";
+    lines.push(`- Needs a rebase: ${rebase}`);
   }
   return lines;
 }

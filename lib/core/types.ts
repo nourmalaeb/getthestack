@@ -66,6 +66,20 @@ export type Stack = {
   fetched_at?: string;
 };
 
+/** What decides whether an open pull request can merge. */
+export type Readiness = {
+  /** The CI rollup on the head commit; "none" when nothing reports. */
+  checks: "success" | "failure" | "pending" | "none";
+  /** Null when the repo doesn't require a review. */
+  review_decision: "approved" | "changes_requested" | "review_required" | null;
+  /** "unknown" while GitHub is still working it out. */
+  mergeable: "mergeable" | "conflicting" | "unknown";
+  /** The base branch has commits the head doesn't; null if the base is gone. */
+  needs_rebase: boolean | null;
+  /** When the source got this from GitHub (ISO 8601). */
+  fetched_at?: string;
+};
+
 export type PullRequest = {
   number: number;
   title: string;
@@ -90,6 +104,11 @@ export type PullRequest = {
   updated_at: string;
   /** Not GitHub's: when the source got this from GitHub (ISO 8601). */
   fetched_at?: string;
+  /**
+   * Not GitHub's: added by loadStack and loadPull for an open pull request.
+   * Null when it's closed or merged, or the source couldn't get it.
+   */
+  readiness?: Readiness | null;
   stack?: {
     id: number;
     number: number;
@@ -114,4 +133,10 @@ export interface StackSource {
     branch: string,
     state: "open" | "closed",
   ): Promise<{ pulls: { number: number }[]; fetched_at?: string }>;
+  /** Readiness for each of `pulls` (all open), by number, in one request. */
+  getReadiness(
+    owner: string,
+    repo: string,
+    pulls: PullRequest[],
+  ): Promise<Map<number, Readiness>>;
 }

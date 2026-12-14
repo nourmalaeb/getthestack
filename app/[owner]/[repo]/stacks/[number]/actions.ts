@@ -11,7 +11,9 @@ import { loadStack } from "@/lib/stack";
  */
 export async function refreshStack(owner: string, repo: string, number: string) {
   try {
-    await loadStack(owner, repo, number, { fresh: true });
+    // Expiring the pull requests' tags expires their merge state too, which
+    // the re-render then fetches.
+    await loadStack(owner, repo, number, { fresh: true, readiness: false });
     refresh();
     return { error: null };
   } catch (e) {

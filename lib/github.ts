@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { GitHubError, type PullRequest, type Stack } from "./core/types";
+import { GitHubError, type PullRequest, type Readiness, type Stack } from "./core/types";
 import { API, getGitHubToken, invalidateGitHubToken } from "./github-token";
 
 export { GitHubError };
@@ -23,7 +23,12 @@ export const cacheTag = {
     createHash("sha256").update(branch).digest("base64url").slice(0, 22),
 };
 
-type Options = { accept?: string; tag?: string };
+type Options = {
+  accept?: string;
+  tags?: string[];
+  /** A JSON body, sent as a POST (GraphQL). Cached like a GET all the same. */
+  body?: unknown;
+};
 
 /**
  * A GitHub API response, and when GitHub sent it. Responses are cached, so
@@ -31,14 +36,18 @@ type Options = { accept?: string; tag?: string };
  */
 async function ghFetched<T>(
   path: string,
-  { accept = "application/vnd.github+json", tag }: Options = {},
+  { accept = "application/vnd.github+json", tags, body }: Options = {},
 ): Promise<{ data: T; fetchedAt: string }> {
   const request = (token: string | undefined) => {
     const headers: HeadersInit = { Accept: accept };
     if (token) headers.Authorization = `Bearer ${token}`;
     return fetch(`${API}${path}`, {
       headers,
-      next: { revalidate: REVALIDATE_SECONDS, tags: tag ? [tag] : undefined },
+      ...(body === undefined
+        ? {}
+        : // Next caches a POST only when told to.
+          { method: "POST", body: JSON.stringify(body), cache: "force-cache" as const }),
+      next: { revalidate: REVALIDATE_SECONDS, tags },
     });
   };
 
@@ -122,7 +131,7 @@ export async function getStack(owner: string, repo: string, number: number) {
   // limited) fails the same way whether or not the stack exists.
   await getRepo(owner, repo);
   const { data, fetchedAt } = await ghFetched<Stack>(`/repos/${owner}/${repo}/stacks/${number}`, {
-    tag: cacheTag.stack(owner, repo, number),
+    tags: [cacheTag.stack(owner, repo, number)],
   });
   return { ...data, fetched_at: fetchedAt };
 }
@@ -158,7 +167,7 @@ export async function getPull(owner: string, repo: string, number: number) {
   // full+json adds body_html alongside the raw markdown body.
   const { data: pr, fetchedAt } = await ghFetched<PullRequest>(
     `/repos/${owner}/${repo}/pulls/${number}`,
-    { accept: "application/vnd.github.full+json", tag: cacheTag.pull(owner, repo, number) },
+    { accept: "application/vnd.github.full+json", tags: [cacheTag.pull(owner, repo, number)] },
   );
   // Only public repos are supported. The token may be able to read private
   // ones, so don't rely on GitHub to hide them.
@@ -181,7 +190,86 @@ export async function getBranchPulls(
   // Only numbers: getPull fetches each in full, and checks the repo is public.
   const { data, fetchedAt } = await ghFetched<{ number: number }[]>(
     `/repos/${owner}/${repo}/pulls?head=${head}&state=${state}&sort=created&direction=desc&per_page=10`,
-    { tag: cacheTag.branch(owner, repo, branch) },
+    { tags: [cacheTag.branch(owner, repo, branch)] },
   );
   return { pulls: data.map(({ number }) => ({ number })), fetched_at: fetchedAt };
+}
+
+type GraphQLPull = {
+  mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
+  reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
+  commits: { nodes: { commit: { statusCheckRollup: { state: string } | null } }[] };
+  baseRef: { compare: { behindBy: number } | null } | null;
+};
+
+const CHECKS: Record<string, Readiness["checks"]> = {
+  SUCCESS: "success",
+  FAILURE: "failure",
+  ERROR: "failure",
+  PENDING: "pending",
+  EXPECTED: "pending",
+};
+
+const REVIEW: Record<NonNullable<GraphQLPull["reviewDecision"]>, Readiness["review_decision"]> = {
+  APPROVED: "approved",
+  CHANGES_REQUESTED: "changes_requested",
+  REVIEW_REQUIRED: "review_required",
+};
+
+const MERGEABLE: Record<GraphQLPull["mergeable"], Readiness["mergeable"]> = {
+  MERGEABLE: "mergeable",
+  CONFLICTING: "conflicting",
+  UNKNOWN: "unknown",
+};
+
+/**
+ * CI, review and merge state for open pull requests: one GraphQL request for
+ * all of them. Needs a token, as GraphQL always does.
+ */
+export async function getReadiness(owner: string, repo: string, pulls: PullRequest[]) {
+  assertRepo(owner, repo);
+  // Numbers and SHAs come from GitHub, but they're written into the query,
+  // so check them.
+  const fields = pulls.map(({ number, head: { sha } }) => {
+    if (!Number.isInteger(number) || !/^[0-9a-f]{40}$/.test(sha)) {
+      throw new GitHubError(502, `Unexpected pull request ${number}`);
+    }
+    return `p${number}: pullRequest(number: ${number}) {
+      mergeable
+      reviewDecision
+      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      baseRef { compare(headRef: "${sha}") { behindBy } }
+    }`;
+  });
+  const query = `query($owner: String!, $repo: String!) {
+    repository(owner: $owner, name: $repo) { ${fields.join("\n")} }
+  }`;
+  const { data: res, fetchedAt } = await ghFetched<{
+    data?: { repository: Record<string, GraphQLPull | null> | null };
+    errors?: { message: string; path?: (string | number)[] }[];
+  }>("/graphql", {
+    body: { query, variables: { owner, repo } },
+    tags: pulls.map((p) => cacheTag.pull(owner, repo, p.number)),
+  });
+  const repository = res.data?.repository;
+  if (!repository) throw new GitHubError(502, res.errors?.[0]?.message ?? "GitHub GraphQL failed");
+  // Errors can come with partial data, the failed fields null. A null field
+  // would read as a real value (no CI, say), so drop those pull requests.
+  const failed = new Set(res.errors?.map((e) => e.path?.[1]));
+
+  const readiness = new Map<number, Readiness>();
+  for (const { number } of pulls) {
+    const pr = repository[`p${number}`];
+    if (!pr || failed.has(`p${number}`)) continue;
+    const rollup = pr.commits.nodes[0]?.commit.statusCheckRollup;
+    const compare = pr.baseRef?.compare;
+    readiness.set(number, {
+      checks: rollup ? (CHECKS[rollup.state] ?? "pending") : "none",
+      review_decision: pr.reviewDecision ? (REVIEW[pr.reviewDecision] ?? null) : null,
+      mergeable: MERGEABLE[pr.mergeable] ?? "unknown",
+      needs_rebase: compare ? compare.behindBy > 0 : null,
+      fetched_at: fetchedAt,
+    });
+  }
+  return readiness;
 }
