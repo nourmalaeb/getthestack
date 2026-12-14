@@ -39,6 +39,8 @@ Options:
                              how much of each description (default full)
   --fields <a,b,...>         JSON: keep only these fields of each pull request
   --threads                  list unresolved review threads
+  --checks                   list each check, failing first
+  --deployments              list deployments, e.g. preview URLs
   -R, --repo <owner/repo>    the repository for a bare number or branch
   -h, --help, --version
 `;
@@ -53,6 +55,8 @@ async function main(argv: string[]) {
       bodies: { type: "string" },
       fields: { type: "string" },
       threads: { type: "boolean" },
+      checks: { type: "boolean" },
+      deployments: { type: "boolean" },
       repo: { type: "string", short: "R" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean" },
@@ -67,6 +71,8 @@ async function main(argv: string[]) {
     bodies: parseBodies(values.bodies),
     fields: parseList(values.fields),
     threads: values.threads,
+    checks: values.checks,
+    deployments: values.deployments,
   };
   const target = await resolve(positionals[0], values.repo);
   const found = await lookUp(target).catch((e) => {

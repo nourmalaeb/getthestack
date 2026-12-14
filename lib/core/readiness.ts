@@ -1,5 +1,11 @@
 import { pullField, pullNodes, type RepositoryResponse, repositoryQuery } from "./graphql";
-import { GitHubError, type PullRequest, type Readiness } from "./types";
+import {
+  type Check,
+  type Deployment,
+  GitHubError,
+  type PullRequest,
+  type Readiness,
+} from "./types";
 
 /*
  * The GraphQL query for pull requests' merge state, and what its answer
@@ -7,10 +13,28 @@ import { GitHubError, type PullRequest, type Readiness } from "./types";
  * CLI through `gh api graphql`.
  */
 
+type GraphQLContext =
+  | { __typename: "CheckRun"; name: string; status: string; conclusion: string | null; detailsUrl: string | null }
+  | { __typename: "StatusContext"; context: string; state: string; targetUrl: string | null };
+
+type GraphQLCommit = {
+  statusCheckRollup: { state: string } | null;
+  // The rollup again, for its checks. Its own field, so a token that can't
+  // read them still gets the rollup's state (see OPTIONAL).
+  checkList: { contexts: { totalCount: number; nodes: (GraphQLContext | null)[] } } | null;
+  deployments: {
+    nodes: ({
+      environment: string | null;
+      createdAt: string;
+      latestStatus: { state: string; environmentUrl: string | null; logUrl: string | null } | null;
+    } | null)[];
+  } | null;
+};
+
 type GraphQLPull = {
   mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
   reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
-  commits: { nodes: { commit: { statusCheckRollup: { state: string } | null } }[] };
+  commits: { nodes: { commit: GraphQLCommit }[] };
   baseRef: { compare: { behindBy: number } | null } | null;
   reviewThreads: {
     nodes: {
@@ -30,6 +54,46 @@ const CHECKS: Record<string, Readiness["checks"]> = {
   EXPECTED: "pending",
 };
 
+/** A commit status's state. */
+const STATUS: Record<string, Check["result"]> = {
+  SUCCESS: "success",
+  FAILURE: "failure",
+  ERROR: "failure",
+  PENDING: "pending",
+  EXPECTED: "pending",
+};
+
+/** A finished check run's conclusion. */
+const CONCLUSION: Record<string, Check["result"]> = {
+  SUCCESS: "success",
+  FAILURE: "failure",
+  TIMED_OUT: "failure",
+  STARTUP_FAILURE: "failure",
+  ACTION_REQUIRED: "failure",
+  CANCELLED: "cancelled",
+  SKIPPED: "skipped",
+  NEUTRAL: "neutral",
+  STALE: "neutral",
+};
+
+/** Failing checks first: they're what needs looking at. */
+const RESULT_ORDER: Check["result"][] = [
+  "failure",
+  "pending",
+  "cancelled",
+  "success",
+  "neutral",
+  "skipped",
+];
+
+const DEPLOYMENT: Record<string, Deployment["state"]> = {
+  SUCCESS: "success",
+  FAILURE: "failure",
+  ERROR: "failure",
+  INACTIVE: "inactive",
+  DESTROYED: "inactive",
+};
+
 const REVIEW: Record<NonNullable<GraphQLPull["reviewDecision"]>, Readiness["review_decision"]> = {
   APPROVED: "approved",
   CHANGES_REQUESTED: "changes_requested",
@@ -41,6 +105,13 @@ const MERGEABLE: Record<GraphQLPull["mergeable"], Readiness["mergeable"]> = {
   CONFLICTING: "conflicting",
   UNKNOWN: "unknown",
 };
+
+/**
+ * Fields a token may not be allowed to read (a GitHub App without the checks
+ * or deployments permission). Their errors leave them empty rather than
+ * losing the pull request's whole merge state.
+ */
+const OPTIONAL = new Set(["checkList", "deployments"]);
 
 /** The answer to readinessQuery. */
 export type ReadinessResponse = RepositoryResponse<GraphQLPull>;
@@ -57,7 +128,26 @@ export function readinessQuery(pulls: PullRequest[]) {
     return `${pullField(number)} {
       mergeable
       reviewDecision
-      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      commits(last: 1) {
+        nodes {
+          commit {
+            statusCheckRollup { state }
+            checkList: statusCheckRollup {
+              contexts(first: 100) {
+                totalCount
+                nodes {
+                  __typename
+                  ... on CheckRun { name status conclusion detailsUrl }
+                  ... on StatusContext { context state targetUrl }
+                }
+              }
+            }
+            deployments(last: 5) {
+              nodes { environment createdAt latestStatus { state environmentUrl logUrl } }
+            }
+          }
+        }
+      }
       baseRef { compare(headRef: "${sha}") { behindBy } }
       reviewThreads(first: 100) {
         nodes {
@@ -74,13 +164,16 @@ export function readinessQuery(pulls: PullRequest[]) {
 
 /** Readiness for each of `pulls`, by number, from readinessQuery's answer. */
 export function parseReadiness(res: ReadinessResponse, pulls: PullRequest[], fetchedAt?: string) {
-  const node = pullNodes(res);
+  const errors = res.errors?.filter((e) => !e.path?.some((key) => OPTIONAL.has(String(key))));
+  const node = pullNodes({ ...res, errors });
   const readiness = new Map<number, Readiness>();
   for (const { number } of pulls) {
     const pr = node(number);
     if (!pr) continue;
-    const rollup = pr.commits.nodes[0]?.commit.statusCheckRollup;
+    const commit = pr.commits.nodes[0]?.commit;
+    const rollup = commit?.statusCheckRollup;
     const compare = pr.baseRef?.compare;
+    const contexts = commit?.checkList?.contexts;
     readiness.set(number, {
       checks: rollup ? (CHECKS[rollup.state] ?? "pending") : "none",
       review_decision: pr.reviewDecision ? (REVIEW[pr.reviewDecision] ?? null) : null,
@@ -91,8 +184,46 @@ export function parseReadiness(res: ReadinessResponse, pulls: PullRequest[], fet
         if (isResolved || !first) return [];
         return [{ path, line, author: first.author?.login ?? null, body: first.body, url: first.url }];
       }),
+      check_runs: sortChecks((contexts?.nodes ?? []).flatMap((c) => (c ? [toCheck(c)] : []))),
+      checks_total: contexts?.totalCount ?? 0,
+      deployments: latestDeployments(commit?.deployments?.nodes ?? []),
       fetched_at: fetchedAt,
     });
   }
   return readiness;
+}
+
+function toCheck(context: GraphQLContext): Check {
+  if (context.__typename === "StatusContext") {
+    const { context: name, state, targetUrl } = context;
+    return { name, result: STATUS[state] ?? "pending", url: targetUrl };
+  }
+  const { name, status, conclusion, detailsUrl } = context;
+  const result =
+    status === "COMPLETED" && conclusion ? (CONCLUSION[conclusion] ?? "neutral") : "pending";
+  return { name, result, url: detailsUrl };
+}
+
+/** Failing first, then by name. */
+function sortChecks(checks: Check[]) {
+  const rank = (c: Check) => RESULT_ORDER.indexOf(c.result);
+  return checks.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+
+/** The newest deployment to each environment, newest first. */
+function latestDeployments(nodes: NonNullable<GraphQLCommit["deployments"]>["nodes"]) {
+  const byEnvironment = new Map<string, Deployment>();
+  // GitHub lists them oldest first.
+  for (const d of nodes.toReversed()) {
+    if (!d?.environment || byEnvironment.has(d.environment)) continue;
+    const status = d.latestStatus;
+    byEnvironment.set(d.environment, {
+      environment: d.environment,
+      state: status ? (DEPLOYMENT[status.state] ?? "pending") : "pending",
+      url: status?.environmentUrl || null,
+      log_url: status?.logUrl || null,
+      created_at: d.createdAt,
+    });
+  }
+  return [...byEnvironment.values()];
 }

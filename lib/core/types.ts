@@ -85,6 +85,27 @@ export type ReviewThread = {
   url: string;
 };
 
+/** One check on a pull request's head commit: a check run or a commit status. */
+export type Check = {
+  name: string;
+  result: "success" | "failure" | "pending" | "cancelled" | "skipped" | "neutral";
+  /** Its details, e.g. the CI job's log. */
+  url: string | null;
+};
+
+/** The latest deployment of a pull request's head commit to one environment. */
+export type Deployment = {
+  /** E.g. "Preview". */
+  environment: string;
+  /** "inactive" once a newer deployment replaced it, or it was torn down. */
+  state: "success" | "failure" | "pending" | "inactive";
+  /** The live site, e.g. a preview deployment's URL. */
+  url: string | null;
+  /** Its build log. */
+  log_url: string | null;
+  created_at: string;
+};
+
 /** What decides whether an open pull request can merge. */
 export type Readiness = {
   /** The CI rollup on the head commit; "none" when nothing reports. */
@@ -97,6 +118,12 @@ export type Readiness = {
   needs_rebase: boolean | null;
   /** Unresolved review threads, oldest first (of the first 100). */
   threads: ReviewThread[];
+  /** Each check, failing ones first (of the first 100). */
+  check_runs: Check[];
+  /** How many checks there are, including any past the first 100. */
+  checks_total: number;
+  /** The head commit's latest deployment to each environment, newest first. */
+  deployments: Deployment[];
   /** When the source got this from GitHub (ISO 8601). */
   fetched_at?: string;
 };

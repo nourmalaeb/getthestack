@@ -321,6 +321,10 @@ export type StackOptions = {
   fields?: string[];
   /** List each open pull request's unresolved review threads. */
   threads?: boolean;
+  /** List each open pull request's checks, failing first. */
+  checks?: boolean;
+  /** List each open pull request's deployments, e.g. its preview's URL. */
+  deployments?: boolean;
 };
 
 export type Focus = {
@@ -361,7 +365,10 @@ function canonicalRepo(pr: PullRequest | undefined, owner: string, repo: string)
   return { owner: o, repo: r };
 }
 
-function pullToJson(pr: PullRequest, { bodies = "full", threads }: StackOptions = {}) {
+function pullToJson(
+  pr: PullRequest,
+  { bodies = "full", threads, checks, deployments }: StackOptions = {},
+) {
   const state = pr.readiness;
   return {
     number: pr.number,
@@ -380,6 +387,10 @@ function pullToJson(pr: PullRequest, { bodies = "full", threads }: StackOptions 
     open_threads: state ? state.threads.length : null,
     // Only with ?threads=1: they can be long.
     ...(threads ? { threads: state?.threads.map(threadToJson) ?? null } : {}),
+    ...(checks
+      ? { check_runs: state?.check_runs ?? null, checks_total: state?.checks_total ?? null }
+      : {}),
+    ...(deployments ? { deployments: state?.deployments ?? null } : {}),
     additions: pr.additions,
     deletions: pr.deletions,
     changed_files: pr.changed_files,
@@ -419,6 +430,9 @@ export const PULL_FIELDS = [
   "needs_rebase",
   "open_threads",
   "threads",
+  "check_runs",
+  "checks_total",
+  "deployments",
   "additions",
   "deletions",
   "changed_files",

@@ -78,8 +78,8 @@ function flag(params: URLSearchParams, name: string) {
 }
 
 /**
- * The data routes' query parameters: ?focus=, ?bodies=, ?threads= and
- * ?fields= (JSON only). Throws InvalidOption for a bad one.
+ * The data routes' query parameters: ?focus=, ?bodies=, ?threads=,
+ * ?checks=, ?deployments= and ?fields= (JSON only). Throws InvalidOption for a bad one.
  */
 function stackOptions(params: URLSearchParams): StackOptions {
   return {
@@ -87,6 +87,8 @@ function stackOptions(params: URLSearchParams): StackOptions {
     bodies: parseBodies(params.get("bodies")),
     fields: parseList(params.get("fields")),
     threads: flag(params, "threads"),
+    checks: flag(params, "checks"),
+    deployments: flag(params, "deployments"),
   };
 }
 
@@ -171,7 +173,8 @@ async function respond<T, O>(
   }
 }
 
-/** A stack or pull request's data route: ?focus=, ?bodies=, ?threads=, ?fields=. */
+/** A stack or pull request's data route: ?focus=, ?bodies=, ?threads=, ?checks=,
+ * ?deployments=, ?fields=. */
 export function dataRoute<T>(
   req: NextRequest,
   load: (freshness: Freshness) => Promise<T>,
