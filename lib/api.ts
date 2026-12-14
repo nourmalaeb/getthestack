@@ -1,6 +1,8 @@
 import "server-only";
+import type { NextRequest } from "next/server";
 import { BODIES, type Bodies } from "@/lib/core/description";
 import type { StackOptions } from "@/lib/core/stack";
+import type { Freshness } from "@/lib/stack";
 import { GitHubError, InvalidOption, StackPullMissing } from "@/lib/core/types";
 
 /** Stable, machine-readable reasons a data route failed. */
@@ -40,13 +42,13 @@ function toApiError(e: unknown, notFound: string): ApiError {
  * Error response for the data routes, as plain text or as JSON
  * ({ error, code, retry_after? }) to match the route's content type.
  */
-export function errorResponse(
+function errorResponse(
   e: unknown,
   format: "text" | "json" = "text",
   notFound = "Stack not found",
 ) {
   const { status, code, message, retryAfter } = toApiError(e, notFound);
-  const headers: Record<string, string> = { ...CORS };
+  const headers: Record<string, string> = {};
   if (retryAfter) headers["Retry-After"] = String(retryAfter);
 
   return format === "json"
@@ -88,7 +90,7 @@ function list(params: URLSearchParams, name: string) {
  * The data routes' query parameters: ?focus=, ?bodies= and ?fields= (JSON
  * only). Throws InvalidOption for a bad one.
  */
-export function stackOptions(params: URLSearchParams): StackOptions {
+function stackOptions(params: URLSearchParams): StackOptions {
   return {
     focus: positiveInteger(params, "focus"),
     bodies: bodies(params),
@@ -97,36 +99,11 @@ export function stackOptions(params: URLSearchParams): StackOptions {
 }
 
 /** ?fresh=1: skip the cache, if the data is old enough (see lib/stack.ts). */
-export function freshness(params: URLSearchParams) {
+function freshness(params: URLSearchParams) {
   const value = params.get("fresh");
   if (value === null || value === "0" || value === "false") return { fresh: false };
   if (value === "" || value === "1" || value === "true") return { fresh: true };
   throw new InvalidOption("fresh", "fresh must be 1 or 0");
-}
-
-/**
- * Headers on every data route response, errors included: any site may fetch
- * them (the data is public), and read the headers clients need.
- */
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Expose-Headers": "ETag, Retry-After",
-};
-
-/**
- * Answers a browser's CORS preflight. Sending If-None-Match from another
- * site makes the browser ask first, and without this it would be refused.
- */
-export function preflight() {
-  return new Response(null, {
-    status: 204,
-    headers: {
-      ...CORS,
-      "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
-      "Access-Control-Allow-Headers": "If-None-Match, Accept",
-      "Access-Control-Max-Age": "86400",
-    },
-  });
 }
 
 /** A strong ETag: the body's SHA-256, so identical bodies match. */
@@ -156,7 +133,6 @@ function matches(ifNoneMatch: string | null, tag: string) {
 async function dataResponse(req: Request, body: string, contentType: string) {
   const tag = await etag(body);
   const headers = {
-    ...CORS,
     "Content-Type": contentType,
     ETag: tag,
     // Cache, but check back every time: a 304 is cheap.
@@ -169,10 +145,38 @@ async function dataResponse(req: Request, body: string, contentType: string) {
   return new Response(body, { headers });
 }
 
-export function jsonResponse(req: Request, data: unknown) {
+function jsonResponse(req: Request, data: unknown) {
   return dataResponse(req, JSON.stringify(data), "application/json");
 }
 
-export function markdownResponse(req: Request, markdown: string) {
+function markdownResponse(req: Request, markdown: string) {
   return dataResponse(req, markdown, "text/markdown; charset=utf-8");
+}
+
+/** How a data route renders what it loaded: as JSON, or as Markdown. */
+type Render<T> =
+  | { json: (data: T, options: StackOptions) => unknown }
+  | { md: (data: T, options: StackOptions) => string };
+
+/**
+ * A data route's whole response: reads the query parameters, loads, and
+ * renders, or answers with the error. `notFound` names what a 404 couldn't
+ * find. CORS headers come from next.config.ts.
+ */
+export async function dataRoute<T>(
+  req: NextRequest,
+  load: (freshness: Freshness) => Promise<T>,
+  render: Render<T>,
+  notFound?: string,
+) {
+  try {
+    const params = req.nextUrl.searchParams;
+    const options = stackOptions(params);
+    const data = await load(freshness(params));
+    return "json" in render
+      ? jsonResponse(req, render.json(data, options))
+      : markdownResponse(req, render.md(data, options));
+  } catch (e) {
+    return errorResponse(e, "json" in render ? "json" : "text", notFound);
+  }
 }
