@@ -8,6 +8,17 @@ const SETEXT_UNDERLINE = /^ {0,3}(=+|-+)[ \t]*$/;
 const NOT_PARAGRAPH =
   /^(\s*$| {4}|\t| {0,3}(#|>|[-*+][ \t]|\d{1,9}[.)][ \t]|`{3}|~{3}))/;
 
+/** Whether `line` closes the code fence opened by `fence`. */
+function closesFence(line: string, fence: string) {
+  const close = line.match(FENCE);
+  return (
+    !!close &&
+    close[1][0] === fence[0] &&
+    close[1].length >= fence.length &&
+    line.trim() === close[1]
+  );
+}
+
 /**
  * Keeps a PR description from breaking the document around it: pushes its
  * headings (ATX and setext) below ours, drops HTML comments the rendered page
@@ -20,15 +31,7 @@ export function containDescription(markdown: string, by: number) {
 
   for (const raw of markdown.split("\n")) {
     if (fence) {
-      const close = raw.match(FENCE);
-      if (
-        close &&
-        close[1][0] === fence[0] &&
-        close[1].length >= fence.length &&
-        raw.trim() === close[1]
-      ) {
-        fence = null;
-      }
+      if (closesFence(raw, fence)) fence = null;
       out.push(raw);
       continue;
     }
@@ -88,10 +91,10 @@ function stripComments(line: string, inComment: boolean): [string, boolean] {
   return [kept, inComment];
 }
 
-/** How much of each pull request's description to include. */
-export type Bodies = "none" | "first-paragraph" | "full";
+export const BODIES = ["none", "first-paragraph", "full"] as const;
 
-export const BODIES: readonly Bodies[] = ["none", "first-paragraph", "full"];
+/** How much of each pull request's description to include. */
+export type Bodies = (typeof BODIES)[number];
 
 /**
  * A description cut down to `bodies`: null for none (or an empty one), with
@@ -121,15 +124,7 @@ function firstParagraph(markdown: string) {
   for (const raw of markdown.split("\n")) {
     if (fence) {
       out.push(raw);
-      const close = raw.match(FENCE);
-      if (
-        close &&
-        close[1][0] === fence[0] &&
-        close[1].length >= fence.length &&
-        raw.trim() === close[1]
-      ) {
-        fence = null;
-      }
+      if (closesFence(raw, fence)) fence = null;
       continue;
     }
 
