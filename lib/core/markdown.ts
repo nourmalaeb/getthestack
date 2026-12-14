@@ -1,4 +1,4 @@
-import { type Focus, findFocus, type LoadedStack, pullStatus, type StackOptions } from "./stack";
+import { type Focus, findFocus, type LoadedStack, lookupFocus, pullStatus, type StackOptions } from "./stack";
 import type { PullRequest } from "./types";
 
 const STATUS_LABEL = {
@@ -54,8 +54,7 @@ export function pullLookupToMarkdown(
   repo: string,
   { pull, loaded }: { pull: PullRequest; loaded: LoadedStack | null },
 ) {
-  // A pull request looked up by number is the one the reader is looking at.
-  if (loaded) return stackToMarkdown(loaded, { focus: pull.number });
+  if (loaded) return stackToMarkdown(loaded, { focus: lookupFocus(loaded, pull) });
   const lines = [
     `# #${pull.number} · ${owner}/${repo}`,
     "",

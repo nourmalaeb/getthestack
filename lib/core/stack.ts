@@ -91,6 +91,15 @@ export function findFocus({ pulls }: LoadedStack, focus: number | undefined): Fo
   };
 }
 
+/**
+ * The focus for a pull request looked up on its own: itself. Its PR and its
+ * stack are cached separately, so for a minute after it leaves a stack they
+ * can disagree; then it has no focus rather than an error nobody asked for.
+ */
+export function lookupFocus({ pulls }: LoadedStack, pull: PullRequest): number | undefined {
+  return pulls.some((p) => p.number === pull.number) ? pull.number : undefined;
+}
+
 /** GitHub's casing of owner/repo, not whatever was typed in the URL. */
 function canonicalRepo(pr: PullRequest | undefined, owner: string, repo: string) {
   const [o, r] = pr?.base.repo.full_name.split("/") ?? [owner, repo];
@@ -141,8 +150,9 @@ export function pullLookupToJson(
   repo: string,
   { pull, loaded }: { pull: PullRequest; loaded: LoadedStack | null },
 ) {
-  // A pull request looked up by number is the one the reader is looking at.
-  if (loaded) return { stacked: true as const, ...stackToJson(loaded, { focus: pull.number }) };
+  if (loaded) {
+    return { stacked: true as const, ...stackToJson(loaded, { focus: lookupFocus(loaded, pull) }) };
+  }
   return {
     stacked: false as const,
     ...canonicalRepo(pull, owner, repo),
