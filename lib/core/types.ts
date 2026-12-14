@@ -22,6 +22,19 @@ export class StackPullMissing extends GitHubError {
   }
 }
 
+/**
+ * No pull request from a branch. Unlike other 404s it can come from cached
+ * data (an empty list), so it says when that was fetched.
+ */
+export class NoBranchPull extends GitHubError {
+  constructor(
+    branch: string,
+    public fetchedAt?: string,
+  ) {
+    super(404, `No pull request from branch ${branch}`);
+  }
+}
+
 /** A request option (e.g. a query parameter) that can't be used. */
 export class InvalidOption extends Error {
   constructor(
@@ -49,6 +62,8 @@ export type Stack = {
   created_at: string;
   /** Ordered bottom of the stack (closest to base) to top. */
   pull_requests: StackPullRef[];
+  /** Not GitHub's: when the source got this from GitHub (ISO 8601). */
+  fetched_at?: string;
 };
 
 export type PullRequest = {
@@ -73,6 +88,8 @@ export type PullRequest = {
   comments: number;
   review_comments: number;
   updated_at: string;
+  /** Not GitHub's: when the source got this from GitHub (ISO 8601). */
+  fetched_at?: string;
   stack?: {
     id: number;
     number: number;
@@ -96,5 +113,5 @@ export interface StackSource {
     repo: string,
     branch: string,
     state: "open" | "closed",
-  ): Promise<{ number: number }[]>;
+  ): Promise<{ pulls: { number: number }[]; fetched_at?: string }>;
 }

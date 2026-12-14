@@ -1,4 +1,13 @@
-import { type Focus, findFocus, type LoadedStack, lookupFocus, pullStatus, type StackOptions } from "./stack";
+import {
+  type Focus,
+  findFocus,
+  type LoadedStack,
+  lookupFocus,
+  type PullLookup,
+  pullStatus,
+  type StackOptions,
+  stackFetchedAt,
+} from "./stack";
 import { type Bodies, containDescription, selectDescription } from "./description";
 import type { PullRequest } from "./types";
 
@@ -22,6 +31,7 @@ export function stackToMarkdown(loaded: LoadedStack, options: StackOptions = {})
     "",
     `${stack.open ? "Open" : "Closed"} · ${count(pulls.length, "pull request")} · ${merged} merged · into ${code(stack.base.ref)}`,
     "",
+    ...asOf(stackFetchedAt(loaded)),
     ...(focus ? [focusLine(focus, pulls.length, stack.base.ref), ""] : []),
     `Repository: https://github.com/${owner}/${repo}`,
     "",
@@ -42,6 +52,11 @@ export function stackToMarkdown(loaded: LoadedStack, options: StackOptions = {})
   });
 
   return lines.join("\n") + "\n";
+}
+
+/** When the data was fetched from GitHub, if the source says. */
+function asOf(time: string | undefined) {
+  return time ? [`Data as of ${time.replace(/\.\d+Z$/, "Z")}.`, ""] : [];
 }
 
 /** The whole stack in one table, so a reader can stop before the details. */
@@ -78,7 +93,7 @@ function focusLine({ number, position, below, above }: Focus, size: number, base
 export function pullLookupToMarkdown(
   owner: string,
   repo: string,
-  { pull, loaded }: { pull: PullRequest; loaded: LoadedStack | null },
+  { pull, loaded }: PullLookup,
   options: StackOptions = {},
 ) {
   if (loaded) return stackToMarkdown(loaded, { ...options, focus: lookupFocus(loaded, pull) });
@@ -87,6 +102,7 @@ export function pullLookupToMarkdown(
     "",
     "This pull request isn't part of a stack.",
     "",
+    ...asOf(pull.fetched_at),
     ...pullToMarkdown(pull, { bodies: options.bodies }),
   ];
   return lines.join("\n") + "\n";

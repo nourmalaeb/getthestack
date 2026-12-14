@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { GitHubError, type PullRequest, type Stack } from "./core/types";
 import { API, getGitHubToken, invalidateGitHubToken } from "./github-token";
 
@@ -8,16 +9,36 @@ export type { PullRequest, Stack, StackPullRef } from "./core/types";
 // Stacks change as PRs are pushed/merged, but not second-to-second.
 const REVALIDATE_SECONDS = 60;
 
-async function gh<T>(
+/**
+ * Cache tags for the data behind a stack, so a reader can ask for it fresh
+ * (see lib/stack.ts). Lowercase: GitHub ignores case in owner and repo.
+ */
+export const cacheTag = {
+  stack: (owner: string, repo: string, n: number) => `stack:${owner}/${repo}/${n}`.toLowerCase(),
+  pull: (owner: string, repo: string, n: number) => `pull:${owner}/${repo}/${n}`.toLowerCase(),
+  branch: (owner: string, repo: string, branch: string) =>
+    // Tags are capped at 256 characters, and owner, repo and branch together
+    // can be longer. A hash keeps every branch's tag short and its own.
+    `branch:${owner}/${repo}/`.toLowerCase() +
+    createHash("sha256").update(branch).digest("base64url").slice(0, 22),
+};
+
+type Options = { accept?: string; tag?: string };
+
+/**
+ * A GitHub API response, and when GitHub sent it. Responses are cached, so
+ * that may be up to REVALIDATE_SECONDS ago.
+ */
+async function ghFetched<T>(
   path: string,
-  accept = "application/vnd.github+json",
-): Promise<T> {
+  { accept = "application/vnd.github+json", tag }: Options = {},
+): Promise<{ data: T; fetchedAt: string }> {
   const request = (token: string | undefined) => {
     const headers: HeadersInit = { Accept: accept };
     if (token) headers.Authorization = `Bearer ${token}`;
     return fetch(`${API}${path}`, {
       headers,
-      next: { revalidate: REVALIDATE_SECONDS },
+      next: { revalidate: REVALIDATE_SECONDS, tags: tag ? [tag] : undefined },
     });
   };
 
@@ -49,7 +70,15 @@ async function gh<T>(
     }
     throw new GitHubError(res.status, `GitHub API ${res.status} for ${path}`);
   }
-  return res.json();
+  // The cache keeps GitHub's headers, so this is when GitHub answered, not
+  // when the cached copy was read.
+  const date = Date.parse(res.headers.get("date") ?? "");
+  const fetchedAt = new Date(Number.isNaN(date) ? Date.now() : date).toISOString();
+  return { data: await res.json(), fetchedAt };
+}
+
+async function gh<T>(path: string, options?: Options): Promise<T> {
+  return (await ghFetched<T>(path, options)).data;
 }
 
 // owner/repo arrive URL-decoded from route params and are interpolated into
@@ -92,7 +121,10 @@ export async function getStack(owner: string, repo: string, number: number) {
   // anything about its stacks is asked, and a failed repo call (e.g. rate
   // limited) fails the same way whether or not the stack exists.
   await getRepo(owner, repo);
-  return gh<Stack>(`/repos/${owner}/${repo}/stacks/${number}`);
+  const { data, fetchedAt } = await ghFetched<Stack>(`/repos/${owner}/${repo}/stacks/${number}`, {
+    tag: cacheTag.stack(owner, repo, number),
+  });
+  return { ...data, fetched_at: fetchedAt };
 }
 
 // The compare API lists at most this many files, with no marker when it stops.
@@ -124,14 +156,14 @@ export async function compareLines(
 export async function getPull(owner: string, repo: string, number: number) {
   assertRepo(owner, repo);
   // full+json adds body_html alongside the raw markdown body.
-  const pr = await gh<PullRequest>(
+  const { data: pr, fetchedAt } = await ghFetched<PullRequest>(
     `/repos/${owner}/${repo}/pulls/${number}`,
-    "application/vnd.github.full+json",
+    { accept: "application/vnd.github.full+json", tag: cacheTag.pull(owner, repo, number) },
   );
   // Only public repos are supported. The token may be able to read private
   // ones, so don't rely on GitHub to hide them.
   if (pr.base.repo.private) throw new GitHubError(404, "Not found");
-  return pr;
+  return { ...pr, fetched_at: fetchedAt };
 }
 
 /**
@@ -147,8 +179,9 @@ export async function getBranchPulls(
   assertRepo(owner, repo);
   const head = encodeURIComponent(`${owner}:${branch}`);
   // Only numbers: getPull fetches each in full, and checks the repo is public.
-  const pulls = await gh<{ number: number }[]>(
+  const { data, fetchedAt } = await ghFetched<{ number: number }[]>(
     `/repos/${owner}/${repo}/pulls?head=${head}&state=${state}&sort=created&direction=desc&per_page=10`,
+    { tag: cacheTag.branch(owner, repo, branch) },
   );
-  return pulls.map(({ number }) => ({ number }));
+  return { pulls: data.map(({ number }) => ({ number })), fetched_at: fetchedAt };
 }
