@@ -17,7 +17,7 @@ export default async function Image({
   const { owner, repo, number } = await params;
   let loaded;
   try {
-    loaded = await loadStack(owner, repo, number);
+    loaded = await loadStack(owner, repo, number, { readiness: false });
   } catch (e) {
     // Missing, or GitHub is rate limiting. A generic preview beats a broken one.
     if (!(e instanceof GitHubError)) throw e;

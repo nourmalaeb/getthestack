@@ -210,6 +210,18 @@ const CHECKS: Record<string, Readiness["checks"]> = {
   EXPECTED: "pending",
 };
 
+const REVIEW: Record<NonNullable<GraphQLPull["reviewDecision"]>, Readiness["review_decision"]> = {
+  APPROVED: "approved",
+  CHANGES_REQUESTED: "changes_requested",
+  REVIEW_REQUIRED: "review_required",
+};
+
+const MERGEABLE: Record<GraphQLPull["mergeable"], Readiness["mergeable"]> = {
+  MERGEABLE: "mergeable",
+  CONFLICTING: "conflicting",
+  UNKNOWN: "unknown",
+};
+
 /**
  * CI, review and merge state for open pull requests: one GraphQL request for
  * all of them. Needs a token, as GraphQL always does.
@@ -251,8 +263,8 @@ export async function getReadiness(owner: string, repo: string, pulls: PullReque
     const compare = pr.baseRef?.compare;
     readiness.set(number, {
       checks: rollup ? (CHECKS[rollup.state] ?? "pending") : "none",
-      review_decision: pr.reviewDecision && (pr.reviewDecision.toLowerCase() as Readiness["review_decision"]),
-      mergeable: pr.mergeable.toLowerCase() as Readiness["mergeable"],
+      review_decision: pr.reviewDecision ? (REVIEW[pr.reviewDecision] ?? null) : null,
+      mergeable: MERGEABLE[pr.mergeable] ?? "unknown",
       needs_rebase: compare ? compare.behindBy > 0 : null,
       fetched_at: fetchedAt,
     });

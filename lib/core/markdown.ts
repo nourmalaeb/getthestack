@@ -175,20 +175,18 @@ const MERGEABLE_LABEL = {
 /** CI, review and merge state, for an open pull request. */
 function readinessLines(pr: PullRequest) {
   if (pr.state !== "open") return [];
-  const ready = pr.readiness;
-  if (!ready) return ["- Merge state: unavailable"];
-  return [
-    `- CI: ${CHECKS_LABEL[ready.checks]}`,
-    `- Review: ${ready.review_decision ? REVIEW_LABEL[ready.review_decision] : "not required"}`,
-    `- Conflicts: ${MERGEABLE_LABEL[ready.mergeable]}`,
-    ...(ready.needs_rebase === null
-      ? []
-      : [
-          ready.needs_rebase
-            ? `- Needs a rebase: ${code(pr.base.ref)} has commits this branch doesn't`
-            : `- Needs a rebase: no`,
-        ]),
+  const state = pr.readiness;
+  if (!state) return ["- Merge state: unavailable"];
+  const lines = [
+    `- CI: ${CHECKS_LABEL[state.checks]}`,
+    `- Review: ${state.review_decision ? REVIEW_LABEL[state.review_decision] : "not required"}`,
+    `- Conflicts: ${MERGEABLE_LABEL[state.mergeable]}`,
   ];
+  if (state.needs_rebase !== null) {
+    const rebase = state.needs_rebase ? `${code(pr.base.ref)} has commits this branch doesn't` : "no";
+    lines.push(`- Needs a rebase: ${rebase}`);
+  }
+  return lines;
 }
 
 function edgeLabel(position: number, size: number) {

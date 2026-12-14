@@ -88,11 +88,19 @@ function lookupFetchedAt({ pull, loaded }: PullLookup) {
   return loaded ? stackFetchedAt(loaded) : pullFetchedAt(pull);
 }
 
-/** Loads a stack and its pull requests, ordered bottom (closest to base) to top. */
-export function loadStack(owner: string, repo: string, number: string, options: Freshness = {}) {
+/**
+ * Loads a stack and its pull requests, ordered bottom (closest to base) to
+ * top. `readiness: false` skips their merge state, for callers that don't show it.
+ */
+export function loadStack(
+  owner: string,
+  repo: string,
+  number: string,
+  options: Freshness & { readiness?: boolean } = {},
+) {
   return load(
     options,
-    () => loadFrom(github, owner, repo, number),
+    () => loadFrom(github, owner, repo, number, options),
     (loaded) => ({ tags: stackTags(loaded), fetchedAt: stackFetchedAt(loaded) }),
   );
 }
