@@ -201,10 +201,10 @@ function readinessLines(pr: PullRequest) {
 
 /** E.g. "- `lib/a.ts:12`, @bob: Rename this? https://…" */
 function threadLine({ path, line, author, body, url }: ReviewThread) {
-  const where = code(line === null ? path : `${path}:${line}`);
+  const where = line === null ? `${code(path)} (outdated)` : code(`${path}:${line}`);
   const who = author ? `@${author}` : "a deleted user";
   const text = trimThread(body).replace(/\s+/g, " ");
-  return `- ${where}${line === null ? " (outdated)" : ""}, ${who}: ${text} ${url}`;
+  return `- ${where}, ${who}: ${text} ${url}`;
 }
 
 function edgeLabel(position: number, size: number) {
