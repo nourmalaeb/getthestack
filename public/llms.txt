@@ -39,6 +39,7 @@ A stack, from `/stacks/{n}.json` (and from the pull request and branch URLs, wit
 - `created_at` (string, ISO 8601): when the stack was created.
 - `fetched_at` (string, ISO 8601): when this data was fetched from GitHub; the oldest of the responses behind it.
 - `focus` (object or null): `{ number, position }` of the focused pull request, or null without `?focus=`.
+- `blocked_by` (object or null): why the stack can't land yet. The lowest unmerged layer that can't merge: `{ number, position, reasons }`, where `reasons` has one or more of `closed` (closed without merging), `draft`, `checks_failed`, `checks_pending`, `changes_requested`, `review_required`, `conflicts` and `needs_rebase` (only above the bottom layer: one behind the layer below it). Null when nothing can be seen to block it, which includes when GitHub didn't give the merge state. The Markdown says the same in a **Blocked:** line near the top, or **Ready:** when every open layer is known to be able to merge.
 - `pull_requests` (array): bottom of the stack to top, the order they merge in. Each has:
   - `position` (number): 1 is the bottom, merging into `base`. Each later one builds on the one before it.
   - `number`, `title`, `author` (GitHub login), `url`.
@@ -71,6 +72,7 @@ Example, `/nourmalaeb/getthestack/pull/4.json?bodies=first-paragraph`, cut to tw
   "created_at": "2026-09-24T15:22:59Z",
   "fetched_at": "2026-12-13T22:02:51.000Z",
   "focus": { "number": 4, "position": 3 },
+  "blocked_by": null,
   "pull_requests": [
     {
       "position": 1,

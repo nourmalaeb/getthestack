@@ -139,6 +139,78 @@ export function pullStatus(pr: PullRequest) {
   return "open";
 }
 
+/** Why a pull request can't merge yet. */
+export type BlockReason =
+  | "closed"
+  | "draft"
+  | "checks_failed"
+  | "checks_pending"
+  | "changes_requested"
+  | "review_required"
+  | "conflicts"
+  | "needs_rebase";
+
+/** The lowest layer that can't merge yet, and why. */
+export type Blocker = { number: number; position: number; reasons: BlockReason[] };
+
+/**
+ * What's holding up the stack: the lowest unmerged layer that can't merge,
+ * or null if none can be seen to. `ready` is set when every open layer is
+ * known to be able to merge; without readiness from GitHub it's left unset
+ * rather than guessed.
+ */
+export function findBlocker({ pulls }: LoadedStack): { blocker: Blocker | null; ready: boolean } {
+  let ready = true;
+  for (const [i, pr] of pulls.entries()) {
+    if (pr.merged_at) continue;
+    const reasons = blockReasons(pr, i + 1);
+    if (reasons.length) return { blocker: { number: pr.number, position: i + 1, reasons }, ready: false };
+    if (!pr.readiness) ready = false;
+  }
+  return { blocker: null, ready: ready && pulls.some((p) => !p.merged_at) };
+}
+
+function blockReasons(pr: PullRequest, position: number): BlockReason[] {
+  if (pr.state === "closed") return ["closed"];
+  const reasons: BlockReason[] = pr.draft ? ["draft"] : [];
+  const ready = pr.readiness;
+  if (!ready) return reasons;
+  if (ready.checks === "failure") reasons.push("checks_failed");
+  if (ready.checks === "pending") reasons.push("checks_pending");
+  if (ready.review_decision === "changes_requested") reasons.push("changes_requested");
+  if (ready.review_decision === "review_required") reasons.push("review_required");
+  if (ready.mergeable === "conflicting") reasons.push("conflicts");
+  // The bottom layer can merge behind its base like any pull request. A
+  // higher one that's behind the layer below is out of step with the stack.
+  if (ready.needs_rebase && position > 1) reasons.push("needs_rebase");
+  return reasons;
+}
+
+/**
+ * E.g. "#50, layer 2, can't merge yet: CI is failing and it needs a rebase
+ * onto ready/data." `branch` formats a branch name (as code, in Markdown).
+ */
+export function describeBlocker(
+  { number, position, reasons }: Blocker,
+  base: string,
+  branch: (name: string) => string = (name) => name,
+) {
+  const why = reasons.map((reason) => REASON_TEXT[reason](branch(base)));
+  const list = why.length > 1 ? `${why.slice(0, -1).join(", ")} and ${why.at(-1)}` : why[0];
+  return `#${number}, layer ${position}, can't merge yet: ${list}.`;
+}
+
+const REASON_TEXT: Record<BlockReason, (base: string) => string> = {
+  closed: () => "it was closed without merging",
+  draft: () => "it's a draft",
+  checks_failed: () => "CI is failing",
+  checks_pending: () => "CI is still running",
+  changes_requested: () => "changes were requested",
+  review_required: () => "it needs a review",
+  conflicts: (base) => `it conflicts with ${base}`,
+  needs_rebase: (base) => `it needs a rebase onto ${base}`,
+};
+
 /** How to render a stack. Each route maps its query parameters onto these. */
 export type StackOptions = {
   /** The pull request the reader is looking at, by number. */
@@ -284,6 +356,8 @@ export function stackToJson(loaded: LoadedStack, options: StackOptions = {}) {
     fetched_at: stackFetchedAt(loaded) ?? null,
     // The pull request the reader is looking at, if they said.
     focus: focus && { number: focus.number, position: focus.position },
+    // The lowest layer that can't merge yet, and why.
+    blocked_by: findBlocker(loaded).blocker,
     // Bottom of the stack (merges first) to top.
     pull_requests: pulls.map((pr, i) =>
       pick({ position: i + 1, ...pullToJson(pr, options) }, options.fields),

@@ -1,4 +1,6 @@
 import {
+  describeBlocker,
+  findBlocker,
   type Focus,
   findFocus,
   type LoadedStack,
@@ -34,6 +36,7 @@ export function stackToMarkdown(loaded: LoadedStack, options: StackOptions = {})
     `${stack.open ? "Open" : "Closed"} · ${count(pulls.length, "pull request")} · ${merged} merged · into ${code(stack.base.ref)}`,
     "",
     ...asOf(stackFetchedAt(loaded)),
+    ...blockerLines(loaded),
     ...(focus ? [focusLine(focus, pulls.length, stack.base.ref), ""] : []),
     `Repository: https://github.com/${owner}/${repo}`,
     "",
@@ -55,6 +58,16 @@ export function stackToMarkdown(loaded: LoadedStack, options: StackOptions = {})
   });
 
   return lines.join("\n") + "\n";
+}
+
+/** What's holding the stack up, or that nothing is. */
+function blockerLines(loaded: LoadedStack) {
+  const { blocker, ready } = findBlocker(loaded);
+  if (blocker) {
+    const pr = loaded.pulls[blocker.position - 1];
+    return [`**Blocked:** ${describeBlocker(blocker, pr.base.ref, code)}`, ""];
+  }
+  return ready ? ["**Ready:** every open layer can merge.", ""] : [];
 }
 
 /** When the data was fetched from GitHub, if the source says. */
