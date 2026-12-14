@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache } from "react";
+import { listFilter } from "@/lib/api";
 import { count } from "@/lib/core/markdown";
-import { STACK_STATES, type StackState, stackTitle } from "@/lib/core/stack";
-import { GitHubError, isValidOwner } from "@/lib/github";
+import { type StackState, stackTitle } from "@/lib/core/stack";
+import { GitHubError } from "@/lib/github";
 import { type ListFilter, loadStacks } from "@/lib/stack";
-import { MergeProgress, StackBadge, Title } from "./[number]/parts";
+import { MergeProgress, repoHref as toRepoHref, StackBadge, Title } from "./[number]/parts";
 
 type Props = PageProps<"/[owner]/[repo]/stacks">;
 
@@ -13,25 +13,22 @@ type Props = PageProps<"/[owner]/[repo]/stacks">;
  * The filter from the query string. Unlike the .json and .md URLs, the page
  * starts on open stacks, and ignores a value it can't use rather than failing.
  */
-async function filterParam(props: Props): Promise<ListFilter> {
-  const { state, author } = await props.searchParams;
-  const s = typeof state === "string" ? state : "";
-  const a = typeof author === "string" ? author.trim().replace(/^@/, "") : "";
-  return {
-    state: (STACK_STATES as readonly string[]).includes(s) ? (s as StackState) : "open",
-    author: a && isValidOwner(a) ? a : undefined,
-  };
+async function filterParam(props: Props) {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(await props.searchParams)) {
+    if (typeof value === "string") params.set(name, value);
+  }
+  return listFilter(params, { defaultState: "open", lenient: true });
 }
 
-/** Cached per request, so metadata and page share one lookup. */
-const load = cache(async (owner: string, repo: string, state: StackState, author?: string) => {
+async function load(owner: string, repo: string, filter: ListFilter) {
   try {
-    return await loadStacks(owner, repo, { state, author });
+    return await loadStacks(owner, repo, filter);
   } catch (e) {
     if (e instanceof GitHubError && e.status === 404) notFound();
     throw e;
   }
-});
+}
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { owner, repo } = await props.params;
@@ -48,9 +45,9 @@ const TABS: { state: StackState; label: string }[] = [
 export default async function StacksPage(props: Props) {
   const { owner, repo } = await props.params;
   const filter = await filterParam(props);
-  const list = await load(owner, repo, filter.state, filter.author);
-  const repoHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
-  const href = (state: StackState, author = filter.author) => {
+  const list = await load(owner, repo, filter);
+  const repoHref = toRepoHref(owner, repo);
+  const href = (state: StackState, author: string | undefined) => {
     const params = new URLSearchParams();
     if (state !== "open") params.set("state", state);
     if (author) params.set("author", author);
@@ -91,7 +88,7 @@ export default async function StacksPage(props: Props) {
           {TABS.map(({ state, label }) => (
             <a
               key={state}
-              href={href(state)}
+              href={href(state, filter.author)}
               aria-current={state === filter.state ? "page" : undefined}
               className="rounded-md px-2.5 py-1 text-secondary hover:bg-neutral-100 hover:text-foreground aria-[current=page]:bg-neutral-100 aria-[current=page]:font-medium aria-[current=page]:text-foreground dark:hover:bg-neutral-800 dark:aria-[current=page]:bg-neutral-800"
             >
@@ -177,7 +174,7 @@ export default async function StacksPage(props: Props) {
           {filter.state !== "all" && (
             <>
               {" "}
-              <a href={href("all")} className="underline hover:text-foreground">
+              <a href={href("all", filter.author)} className="underline hover:text-foreground">
                 See all
               </a>
             </>

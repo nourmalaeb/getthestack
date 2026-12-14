@@ -1,3 +1,4 @@
+import { pullField, pullNodes, type RepositoryResponse, repositoryQuery } from "./graphql";
 import { GitHubError, type PullRequest, type Readiness } from "./types";
 
 /*
@@ -42,10 +43,7 @@ const MERGEABLE: Record<GraphQLPull["mergeable"], Readiness["mergeable"]> = {
 };
 
 /** The answer to readinessQuery. */
-export type ReadinessResponse = {
-  data?: { repository: Record<string, GraphQLPull | null> | null };
-  errors?: { message: string; path?: (string | number)[] }[];
-};
+export type ReadinessResponse = RepositoryResponse<GraphQLPull>;
 
 /**
  * One query for CI, review and merge state of all of `pulls`. It takes
@@ -55,10 +53,8 @@ export function readinessQuery(pulls: PullRequest[]) {
   // Numbers and SHAs come from GitHub, but they're written into the query,
   // so check them.
   const fields = pulls.map(({ number, head: { sha } }) => {
-    if (!Number.isInteger(number) || !/^[0-9a-f]{40}$/.test(sha)) {
-      throw new GitHubError(502, `Unexpected pull request ${number}`);
-    }
-    return `p${number}: pullRequest(number: ${number}) {
+    if (!/^[0-9a-f]{40}$/.test(sha)) throw new GitHubError(502, `Unexpected pull request ${number}`);
+    return `${pullField(number)} {
       mergeable
       reviewDecision
       commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
@@ -73,23 +69,16 @@ export function readinessQuery(pulls: PullRequest[]) {
       }
     }`;
   });
-  return `query($owner: String!, $repo: String!) {
-    repository(owner: $owner, name: $repo) { ${fields.join("\n")} }
-  }`;
+  return repositoryQuery(fields);
 }
 
 /** Readiness for each of `pulls`, by number, from readinessQuery's answer. */
 export function parseReadiness(res: ReadinessResponse, pulls: PullRequest[], fetchedAt?: string) {
-  const repository = res.data?.repository;
-  if (!repository) throw new GitHubError(502, res.errors?.[0]?.message ?? "GitHub GraphQL failed");
-  // Errors can come with partial data, the failed fields null. A null field
-  // would read as a real value (no CI, say), so drop those pull requests.
-  const failed = new Set(res.errors?.map((e) => e.path?.[1]));
-
+  const node = pullNodes(res);
   const readiness = new Map<number, Readiness>();
   for (const { number } of pulls) {
-    const pr = repository[`p${number}`];
-    if (!pr || failed.has(`p${number}`)) continue;
+    const pr = node(number);
+    if (!pr) continue;
     const rollup = pr.commits.nodes[0]?.commit.statusCheckRollup;
     const compare = pr.baseRef?.compare;
     readiness.set(number, {

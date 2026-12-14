@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { assertRepo, isValidOwner } from "./core/repo";
+import { pullField, pullNodes, type RepositoryResponse, repositoryQuery } from "./core/graphql";
 import { parseReadiness, readinessQuery, type ReadinessResponse } from "./core/readiness";
 import { DiffTooLarge, GitHubError, type PullRequest, type Stack } from "./core/types";
 import { API, getGitHubToken, invalidateGitHubToken } from "./github-token";
@@ -210,7 +211,8 @@ type PullInfoNode = { title: string; author: { login: string } | null };
 
 /**
  * The title and author of each of these pull requests, by number: GraphQL,
- * 100 to a request, all at once. Author is null for a deleted account.
+ * 100 to a request, all at once. Null for one GraphQL couldn't read; author
+ * is null for a deleted account.
  */
 export async function getPullInfo(owner: string, repo: string, numbers: number[]) {
   assertRepo(owner, repo);
@@ -222,28 +224,17 @@ export async function getPullInfo(owner: string, repo: string, numbers: number[]
   );
   const results = await Promise.all(
     chunks.map(async (chunk) => {
-      // Numbers come from GitHub, but they're written into the query.
-      if (!chunk.every(Number.isInteger)) throw new GitHubError(502, "Unexpected pull request");
-      const fields = chunk.map((n) => `p${n}: pullRequest(number: ${n}) { title author { login } }`);
-      const { data: res } = await ghFetched<{
-        data?: { repository: Record<string, PullInfoNode | null> | null };
-        errors?: { message: string }[];
-      }>("/graphql", {
+      const { data } = await ghFetched<RepositoryResponse<PullInfoNode>>("/graphql", {
         body: {
-          query: `query($owner: String!, $repo: String!) {
-            repository(owner: $owner, name: $repo) { ${fields.join("\n")} }
-          }`,
+          query: repositoryQuery(chunk.map((n) => `${pullField(n)} { title author { login } }`)),
           variables: { owner, repo },
         },
         tags: [cacheTag.stacks(owner, repo)],
       });
-      const repository = res.data?.repository;
-      if (!repository) {
-        throw new GitHubError(502, res.errors?.[0]?.message ?? "GitHub GraphQL failed");
-      }
+      const node = pullNodes(data);
       return chunk.map((n) => {
-        const pr = repository[`p${n}`];
-        return [n, { title: pr?.title ?? null, author: pr?.author?.login ?? null }] as const;
+        const pr = node(n);
+        return [n, pr && { title: pr.title, author: pr.author?.login ?? null }] as const;
       });
     }),
   );

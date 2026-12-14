@@ -1,7 +1,17 @@
-import type { PullRequest, Stack } from "@/lib/core/types";
+import type { Stack, StackPullRef } from "@/lib/core/types";
 import { pullStatus, stackStatus } from "@/lib/core/stack";
 
 /** Pieces shared by the stack page, its files page and the stack list. */
+
+/** A repo's path on this site, e.g. /vercel/next.js. */
+export function repoHref(owner: string, repo: string) {
+  return `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+}
+
+/** A stack's page. */
+export function stackHref(owner: string, repo: string, number: number) {
+  return `${repoHref(owner, repo)}/stacks/${number}`;
+}
 
 export function LinesChanged({ additions, deletions }: { additions: number; deletions: number }) {
   return (
@@ -40,7 +50,7 @@ const SEGMENT = {
 };
 
 /**
- * One segment per layer, bottom first, filled in as they merge. 13px a layer
+ * One segment per layer, bottom first, filled in as they merge. 10px a layer
  * up to 8rem, then the segments narrow to share it, but no narrower than 4px:
  * past that the bar grows, and wraps if it's wider than the line. Merged
  * layers are purple and open ones green, closed ones a red outline (they
@@ -49,18 +59,18 @@ const SEGMENT = {
 export function MergeProgress({
   pulls,
 }: {
-  pulls: Pick<PullRequest, "number" | "merged_at" | "state" | "draft">[];
+  pulls: StackPullRef[];
 }) {
   return (
     <span
       aria-hidden
       className="inline-flex max-w-full translate-y-[-1px] flex-wrap gap-px align-middle"
-      style={{ width: `max(min(${pulls.length * 13}px, 8rem), ${pulls.length * 5 - 1}px)` }}
+      style={{ width: `max(min(${pulls.length * 11 - 1}px, 8rem), ${pulls.length * 5 - 1}px)` }}
     >
       {pulls.map((pr) => (
         <span
           key={pr.number}
-          className={`h-1.5 min-w-1 flex-1 rounded-full ${SEGMENT[pullStatus(pr)]}`}
+          className={`h-1 max-w-2.5 min-w-1 flex-1 rounded-full ${SEGMENT[pullStatus(pr)]}`}
         />
       ))}
     </span>

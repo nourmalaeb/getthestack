@@ -17,7 +17,15 @@ import {
 } from "@/lib/stack";
 import { CopyButton } from "./copy-button";
 import { Freshness } from "./freshness";
-import { LinesChanged, layerId, MergeProgress, StackBadge, Title } from "./parts";
+import {
+  LinesChanged,
+  layerId,
+  MergeProgress,
+  repoHref,
+  StackBadge,
+  stackHref as toStackHref,
+  Title,
+} from "./parts";
 import { ReverseButton, StackList } from "./stack-order";
 
 type Props = PageProps<"/[owner]/[repo]/stacks/[number]">;
@@ -74,7 +82,7 @@ export default async function StackPage(props: Props) {
   // Top of the stack first, so the base branch sits at the bottom. StackList
   // flips it if the reader prefers bottom first.
   const topDown = [...pulls].reverse();
-  const stackHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stacks/${stack.number}`;
+  const stackHref = toStackHref(owner, repo, stack.number);
   const markdownHref = `${stackHref}.md${
     focus ? `?focus=${focus}` : ""
   }`;
@@ -96,7 +104,7 @@ export default async function StackPage(props: Props) {
               </a>
               {" · "}
               {/* The repo's other stacks. */}
-              <a href={stackHref.replace(/\/\d+$/, "")} className="hover:underline">
+              <a href={`${repoHref(owner, repo)}/stacks`} className="hover:underline">
                 Stacks
               </a>
             </p>
