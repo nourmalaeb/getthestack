@@ -1,8 +1,9 @@
 import "server-only";
-import { GitHubError, StackPullMissing } from "@/lib/core/types";
+import type { StackOptions } from "@/lib/core/stack";
+import { GitHubError, InvalidOption, StackPullMissing } from "@/lib/core/types";
 
 /** Stable, machine-readable reasons a data route failed. */
-type ErrorCode = "not_found" | "rate_limited" | "upstream_error";
+type ErrorCode = "not_found" | "invalid_parameter" | "rate_limited" | "upstream_error";
 
 /** What to send for a failure of one of the data routes. */
 type ApiError = {
@@ -19,6 +20,7 @@ type ApiError = {
  * bug, so it's rethrown.
  */
 function toApiError(e: unknown, notFound: string): ApiError {
+  if (e instanceof InvalidOption) return { status: 400, code: "invalid_parameter", message: e.message };
   if (!(e instanceof GitHubError)) throw e;
   if (e instanceof StackPullMissing) return { status: 404, code: "not_found", message: e.message };
   if (e.status === 404) return { status: 404, code: "not_found", message: notFound };
@@ -49,6 +51,22 @@ export function errorResponse(
   return format === "json"
     ? Response.json({ error: message, code, retry_after: retryAfter }, { status, headers })
     : new Response(`${message}\n`, { status, headers });
+}
+
+/** A positive whole number, e.g. a pull request number. */
+function positiveInteger(params: URLSearchParams, name: string) {
+  const value = params.get(name);
+  if (value === null) return undefined;
+  const n = Number(value);
+  if (!/^\d+$/.test(value) || n <= 0) {
+    throw new InvalidOption(name, `${name} must be a pull request number, not ${JSON.stringify(value)}`);
+  }
+  return n;
+}
+
+/** The stack routes' query parameters. Throws InvalidOption for a bad one. */
+export function stackOptions(params: URLSearchParams): StackOptions {
+  return { focus: positiveInteger(params, "focus") };
 }
 
 /**

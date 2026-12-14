@@ -54,11 +54,14 @@ export default async function StackPage(props: Props) {
   if ("miss" in loaded) return <Missing {...await props.params} miss={loaded} />;
   const { owner, repo, stack, pulls } = loaded;
   const lines = await stackLines(loaded);
+  const focus = await focusParam(props, pulls);
   const merged = pulls.filter((p) => p.merged_at).length;
   // Top of the stack first, so the base branch sits at the bottom. StackList
   // flips it if the reader prefers bottom first.
   const topDown = [...pulls].reverse();
-  const markdownHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stacks/${stack.number}.md`;
+  const markdownHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stacks/${stack.number}.md${
+    focus ? `?focus=${focus}` : ""
+  }`;
 
   return (
     <main className="mx-auto w-full max-w-3xl py-10">
@@ -115,7 +118,12 @@ export default async function StackPage(props: Props) {
       <StackList
         items={topDown.map((pr, i) => (
           <li key={pr.number}>
-            <PullCard pr={pr} position={pulls.length - i} size={pulls.length} />
+            <PullCard
+              pr={pr}
+              position={pulls.length - i}
+              size={pulls.length}
+              focused={pr.number === focus}
+            />
           </li>
         ))}
         base={
@@ -139,6 +147,16 @@ export default async function StackPage(props: Props) {
       />
     </main>
   );
+}
+
+/**
+ * The pull request the reader came from (?focus=), if it's in this stack.
+ * Anything else is ignored: the page is still worth showing.
+ */
+async function focusParam(props: Props, pulls: PullRequest[]) {
+  const { focus } = await props.searchParams;
+  const n = Number(focus);
+  return pulls.some((p) => p.number === n) ? n : undefined;
 }
 
 async function Missing({
@@ -206,15 +224,29 @@ function StackBadge({ stack }: { stack: Stack }) {
 /** Colors for the top of the stack's highlight bar and position number. */
 const TOP_GRADIENT = "bg-linear-to-r from-fuchsia-500 via-amber-400 to-sky-500";
 
-function PullCard({ pr, position, size }: { pr: PullRequest; position: number; size: number }) {
+function PullCard({
+  pr,
+  position,
+  size,
+  focused,
+}: {
+  pr: PullRequest;
+  position: number;
+  size: number;
+  /** The pull request the reader came from. */
+  focused: boolean;
+}) {
   // Only worth calling out when there's something below it.
   const isTop = size > 1 && position === size;
   return (
     <div
+      aria-current={focused || undefined}
       // The top card's bar is a 4px strip of background starting at the
       // border's outer edge, showing through a transparent top border, so it
       // sits flush with the edge and follows the rounded corners.
       className={`flex gap-4 rounded-lg border p-4 ${
+        focused ? "ring-2 ring-sky-500 ring-offset-2 ring-offset-background " : ""
+      }${
         isTop
           ? `border-neutral-300 border-t-transparent bg-[length:100%_4px] bg-origin-border bg-no-repeat shadow-sm dark:border-neutral-700 dark:border-t-transparent ${TOP_GRADIENT}`
           : "border-neutral-200 dark:border-neutral-800"
@@ -255,6 +287,11 @@ function PullCard({ pr, position, size }: { pr: PullRequest; position: number; s
           {/* Stacked on narrow screens so the title keeps its width. */}
           <span className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
             {/* Already announced with the position, so hidden from screen readers. */}
+            {focused && (
+              <span className="text-xs font-medium text-sky-700 dark:text-sky-300">
+                You came from here
+              </span>
+            )}
             {isTop && <TopLabel />}
             <PullStatus pr={pr} />
           </span>

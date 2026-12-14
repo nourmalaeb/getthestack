@@ -1,4 +1,4 @@
-import { type LoadedStack, pullStatus } from "./stack";
+import { type Focus, findFocus, type LoadedStack, lookupFocus, pullStatus, type StackOptions } from "./stack";
 import type { PullRequest } from "./types";
 
 const STATUS_LABEL = {
@@ -12,23 +12,37 @@ const STATUS_LABEL = {
  * The stack as a single Markdown document, for LLMs and agents. Pull requests
  * run bottom to top, the order they merge in.
  */
-export function stackToMarkdown({ owner, repo, stack, pulls }: LoadedStack) {
+export function stackToMarkdown(loaded: LoadedStack, options: StackOptions = {}) {
+  const { owner, repo, stack, pulls } = loaded;
+  const focus = findFocus(loaded, options.focus);
   const merged = pulls.filter((p) => p.merged_at).length;
   const lines = [
     `# Stack #${stack.number} · ${owner}/${repo}`,
     "",
     `${stack.open ? "Open" : "Closed"} · ${count(pulls.length, "pull request")} · ${merged} merged · into ${code(stack.base.ref)}`,
     "",
+    ...(focus ? [focusLine(focus, pulls.length, stack.base.ref), ""] : []),
     `Repository: https://github.com/${owner}/${repo}`,
     "",
     `Pull requests are listed bottom to top, in merge order. The first targets ${code(stack.base.ref)}, and each later one builds on the one before it.`,
   ];
 
   pulls.forEach((pr, i) => {
-    lines.push("", ...pullToMarkdown(pr, { at: i + 1, size: pulls.length }));
+    lines.push(
+      "",
+      ...pullToMarkdown(pr, { at: i + 1, size: pulls.length }, pr.number === focus?.number),
+    );
   });
 
   return lines.join("\n") + "\n";
+}
+
+/** E.g. "You are looking at #3, layer 2 of 5. It builds on #2, and #4 builds on it." */
+function focusLine({ number, position, below, above }: Focus, size: number, base: string) {
+  const where = `You are looking at #${number}, layer ${position} of ${size}${edgeLabel(position, size)}.`;
+  const on = below ? `#${below.number}` : code(base);
+  if (!above) return `${where} It builds on ${on}${size > 1 ? ", and nothing builds on it" : ""}.`;
+  return `${where} It builds on ${on}, and #${above.number} builds on it.`;
 }
 
 /**
@@ -40,7 +54,7 @@ export function pullLookupToMarkdown(
   repo: string,
   { pull, loaded }: { pull: PullRequest; loaded: LoadedStack | null },
 ) {
-  if (loaded) return stackToMarkdown(loaded);
+  if (loaded) return stackToMarkdown(loaded, { focus: lookupFocus(loaded, pull) });
   const lines = [
     `# #${pull.number} · ${owner}/${repo}`,
     "",
@@ -51,8 +65,15 @@ export function pullLookupToMarkdown(
   return lines.join("\n") + "\n";
 }
 
-/** A pull request's section. `position` is its place in a stack, if any. */
-function pullToMarkdown(pr: PullRequest, position?: { at: number; size: number }) {
+/**
+ * A pull request's section. `position` is its place in a stack, if any;
+ * `focused` marks the one the reader is looking at.
+ */
+function pullToMarkdown(
+  pr: PullRequest,
+  position?: { at: number; size: number },
+  focused = false,
+) {
   const comments = pr.comments + pr.review_comments;
   const lines = position
     ? [
@@ -61,6 +82,7 @@ function pullToMarkdown(pr: PullRequest, position?: { at: number; size: number }
         `- Position: ${position.at} of ${position.size}${edgeLabel(position.at, position.size)}`,
       ]
     : [`## ${pr.title} (#${pr.number})`, ""];
+  if (focused) lines.push("- **You are looking at this pull request.**");
   lines.push(
     `- Status: ${STATUS_LABEL[pullStatus(pr)]}`,
     `- Author: @${pr.user.login}`,

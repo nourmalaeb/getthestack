@@ -52,7 +52,9 @@ export default async function PullRedirect(props: Props) {
     );
   }
 
-  if (pr.stack) redirect(`/${owner}/${repo}/stacks/${pr.stack.number}`);
+  // Keep which pull request the reader came from, so the stack page can
+  // point it out.
+  if (pr.stack) redirect(`/${owner}/${repo}/stacks/${pr.stack.number}?focus=${pr.number}`);
 
   return (
     <main className="mx-auto flex w-full min-h-full flex-col grow justify-center">

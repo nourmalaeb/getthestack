@@ -22,6 +22,17 @@ export class StackPullMissing extends GitHubError {
   }
 }
 
+/** A request option (e.g. a query parameter) that can't be used. */
+export class InvalidOption extends Error {
+  constructor(
+    /** The option's name, e.g. "focus". */
+    public option: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export type StackPullRef = {
   number: number;
   state: "open" | "closed";
