@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
+import { dataRoute } from "@/lib/api";
 import { stackToMarkdown } from "@/lib/core/markdown";
-import { errorResponse, freshness, markdownResponse, stackOptions } from "@/lib/api";
 import { loadStack } from "@/lib/stack";
 
 // Served at /{owner}/{repo}/stacks/{n}.md, and at the stack URL itself when
@@ -10,12 +10,5 @@ export async function GET(
   ctx: RouteContext<"/[owner]/[repo]/stacks/[number]/markdown">,
 ) {
   const { owner, repo, number } = await ctx.params;
-  try {
-    const params = req.nextUrl.searchParams;
-    const options = stackOptions(params);
-    const loaded = await loadStack(owner, repo, number, freshness(params));
-    return markdownResponse(stackToMarkdown(loaded, options));
-  } catch (e) {
-    return errorResponse(e);
-  }
+  return dataRoute(req, (fresh) => loadStack(owner, repo, number, fresh), { md: stackToMarkdown });
 }

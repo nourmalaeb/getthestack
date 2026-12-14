@@ -6,6 +6,17 @@ const PULL = "/:owner/:repo/pull/:number(\\d+)";
 const BRANCH = "/:owner/:repo/branch/:name+";
 const WANTS_MARKDOWN = [{ type: "header" as const, key: "accept", value: ".*text/markdown.*" }];
 
+// The data URLs: any site may fetch them (the data is public), send
+// If-None-Match, and read the headers clients need. Next answers the
+// browser's OPTIONS preflight itself, with these on it.
+const CORS = [
+  { key: "Access-Control-Allow-Origin", value: "*" },
+  { key: "Access-Control-Allow-Methods", value: "GET, HEAD, OPTIONS" },
+  { key: "Access-Control-Allow-Headers", value: "If-None-Match, Accept" },
+  { key: "Access-Control-Expose-Headers", value: "ETag, Retry-After" },
+  { key: "Access-Control-Max-Age", value: "86400" },
+];
+
 const nextConfig: NextConfig = {
   // Mirrors github.com/{owner}/{repo}/stack/{n}: swap the domain on a GitHub
   // stack link and land on the stack here.
@@ -84,6 +95,13 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
+      { source: `${STACK}\\.:format(md|json)`, headers: CORS },
+      { source: `${PULL}\\.:format(md|json)`, headers: CORS },
+      { source: "/:owner/:repo/branch/:name(.+)\\.:format(json|md)", headers: CORS },
+      // The same URLs a person would share, when they're asked for Markdown.
+      { source: STACK, has: WANTS_MARKDOWN, headers: CORS },
+      { source: PULL, has: WANTS_MARKDOWN, headers: CORS },
+      { source: BRANCH, has: WANTS_MARKDOWN, headers: CORS },
     ];
   },
 };
