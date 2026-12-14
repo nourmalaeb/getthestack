@@ -113,6 +113,22 @@ const CORS = {
   "Access-Control-Expose-Headers": "ETag, Retry-After",
 };
 
+/**
+ * Answers a browser's CORS preflight. Sending If-None-Match from another
+ * site makes the browser ask first, and without this it would be refused.
+ */
+export function preflight() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      ...CORS,
+      "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+      "Access-Control-Allow-Headers": "If-None-Match, Accept",
+      "Access-Control-Max-Age": "86400",
+    },
+  });
+}
+
 /** A strong ETag: the body's SHA-256, so identical bodies match. */
 async function etag(body: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body));

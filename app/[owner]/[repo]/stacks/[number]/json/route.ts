@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
-import { errorResponse, jsonResponse, freshness, stackOptions } from "@/lib/api";
+import { errorResponse, jsonResponse, freshness, stackOptions, preflight } from "@/lib/api";
 import { loadStack, stackToJson } from "@/lib/stack";
+
+export { preflight as OPTIONS };
 
 // Served at /{owner}/{repo}/stacks/{n}.json (see rewrites in next.config.ts).
 export async function GET(

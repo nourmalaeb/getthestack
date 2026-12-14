@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server";
-import { errorResponse, freshness, markdownResponse, stackOptions } from "@/lib/api";
+import { errorResponse, freshness, markdownResponse, stackOptions, preflight } from "@/lib/api";
 import { pullLookupToMarkdown } from "@/lib/core/markdown";
 import { loadPull } from "@/lib/stack";
+
+export { preflight as OPTIONS };
 
 // Served at /{owner}/{repo}/pull/{n}.md, and at the pull request URL itself
 // when the request prefers text/markdown (see rewrites in next.config.ts).

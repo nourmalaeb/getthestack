@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
-import { errorResponse, jsonResponse, freshness, stackOptions } from "@/lib/api";
+import { errorResponse, jsonResponse, freshness, stackOptions, preflight } from "@/lib/api";
 import { loadPull, pullLookupToJson } from "@/lib/stack";
+
+export { preflight as OPTIONS };
 
 // Served at /{owner}/{repo}/pull/{n}.json (see rewrites in next.config.ts):
 // the stack the pull request is in, or `stacked: false` if it isn't in one.

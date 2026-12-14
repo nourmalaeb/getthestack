@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
 import type { NextRequest } from "next/server";
-import { errorResponse, jsonResponse, freshness, markdownResponse, stackOptions } from "@/lib/api";
+import { errorResponse, jsonResponse, freshness, markdownResponse, stackOptions, preflight } from "@/lib/api";
 import { pullLookupToMarkdown } from "@/lib/core/markdown";
 import { loadBranch, pullLookupToJson } from "@/lib/stack";
+
+export { preflight as OPTIONS };
 
 // Served at /{owner}/{repo}/branch/{name}.json and .md, and at the branch URL
 // itself when the request prefers text/markdown (see rewrites in
