@@ -31,6 +31,16 @@ const STATUS = {
   open: { label: "Open", background: "#dcfce7", color: "#166534" },
 };
 
+type Status = ReturnType<typeof pullStatus>;
+
+/** The merge bar's segments, as on the page (MergeProgress), at twice the size. */
+const SEGMENT: Record<Status, React.CSSProperties> = {
+  merged: { background: "#a855f7" },
+  open: { background: "#22c55e" },
+  closed: { border: "2px solid #ef4444" },
+  draft: { background: "#e5e5e5" },
+};
+
 /** Most rows that fit under the stack image's header. */
 const MAX_ROWS = 4;
 
@@ -121,11 +131,14 @@ export function stackImage(
           display: "flex",
           alignItems: "flex-end",
           justifyContent: "space-between",
+          gap: 32,
           marginTop: 4,
           marginBottom: 28,
         }}
       >
-        <div style={{ fontSize: 51, fontWeight: 600, letterSpacing: -1.6 }}>
+        <div
+          style={{ flexShrink: 0, fontSize: 51, fontWeight: 600, letterSpacing: -1.6, whiteSpace: "nowrap" }}
+        >
           {`Stack #${stack.number}`}
         </div>
         {/* Satori's "baseline" lines up the boxes, not the text. The margin
@@ -135,14 +148,19 @@ export function stackImage(
             display: "flex",
             alignItems: "baseline",
             gap: 24,
+            minWidth: 0,
             marginBottom: 7,
             fontSize: 28,
           }}
         >
-          <div style={{ color: SECONDARY }}>
+          {/* The one part that gives way when a long number crowds the line. */}
+          <Truncated style={{ flexShrink: 1, color: SECONDARY }}>
             {`${pulls.length} pull request${pulls.length === 1 ? "" : "s"} · ${merged} merged`}
-          </div>
-          <div style={{ display: "flex", gap: 12, fontFamily: "Geist Mono", fontSize: 26 }}>
+          </Truncated>
+          <MergeBar pulls={pulls} />
+          <div
+            style={{ display: "flex", flexShrink: 0, gap: 12, fontFamily: "Geist Mono", fontSize: 26 }}
+          >
             <div style={{ color: "#16a34a" }}>{`+${lines.additions.toLocaleString("en-US")}`}</div>
             <div style={{ color: "#dc2626" }}>{`−${lines.deletions.toLocaleString("en-US")}`}</div>
           </div>
@@ -180,6 +198,63 @@ export function stackImage(
     </div>,
     headers,
   );
+}
+
+/** The merge bar's width at most, so the header stays on one line. */
+const BAR_WIDTH = 120;
+const BAR_GAP = 2;
+
+/**
+ * One segment per layer, the whole stack even when the rows below are cut
+ * short: 20px a layer, narrower to fit BAR_WIDTH. Under 6px a segment is
+ * lost at preview size, so a taller stack's neighbouring layers of one status
+ * join into a run, at least 4px and otherwise sized by how many layers it
+ * holds. If even the runs don't fit, as when statuses alternate, there's one
+ * run per status instead. Satori has no CSS min() or max(), so the sizes are
+ * worked out here.
+ */
+function MergeBar({ pulls }: { pulls: PullRequest[] }) {
+  const width = Math.min(20, Math.floor((BAR_WIDTH + BAR_GAP) / pulls.length) - BAR_GAP);
+  const segments: { status: Status; width: number }[] =
+    width >= 6 ? pulls.map((pr) => ({ status: pullStatus(pr), width })) : runs(pulls);
+  return (
+    // Baseline alignment would sit it on the text's baseline, too low.
+    <div style={{ display: "flex", flexShrink: 0, alignSelf: "center", gap: BAR_GAP, marginTop: 4 }}>
+      {segments.map(({ status, width }, i) => (
+        <div key={i} style={{ width, height: 8, borderRadius: 4, ...SEGMENT[status] }} />
+      ))}
+    </div>
+  );
+}
+
+/** MergeBar's runs, filling BAR_WIDTH exactly. */
+function runs(pulls: PullRequest[]): { status: Status; width: number }[] {
+  const MIN = 4;
+  type Group = { status: Status; layers: number };
+  let groups: Group[] = [];
+  for (const pr of pulls) {
+    const status = pullStatus(pr);
+    const last = groups.at(-1);
+    if (last?.status === status) last.layers++;
+    else groups.push({ status, layers: 1 });
+  }
+  if (groups.length * (MIN + BAR_GAP) - BAR_GAP > BAR_WIDTH) {
+    // One per status, in the order they first appear from the bottom.
+    const totals = new Map<Status, number>();
+    for (const { status, layers } of groups) totals.set(status, (totals.get(status) ?? 0) + layers);
+    groups = Array.from(totals, ([status, layers]): Group => ({ status, layers }));
+  }
+  // Each run gets MIN, then a share of what's left by its layers; rounding's
+  // remainder goes to the biggest, so the widths add up to BAR_WIDTH.
+  const spare = BAR_WIDTH - BAR_GAP * (groups.length - 1) - MIN * groups.length;
+  const sized = groups.map((g): Group & { width: number } => ({
+    status: g.status,
+    layers: g.layers,
+    width: MIN + Math.floor((spare * g.layers) / pulls.length),
+  }));
+  const biggest = sized.reduce((a, b) => (b.layers > a.layers ? b : a));
+  biggest.width += spare - sized.reduce((n, g) => n + g.width - MIN, 0);
+  return sized;
 }
 
 function PullRow({
