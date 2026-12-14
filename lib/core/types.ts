@@ -90,4 +90,11 @@ export type PullRequest = {
 export interface StackSource {
   getStack(owner: string, repo: string, number: number): Promise<Stack>;
   getPull(owner: string, repo: string, number: number): Promise<PullRequest>;
+  /** Pull requests from `branch` in the repo itself (not forks), newest first. */
+  getBranchPulls(
+    owner: string,
+    repo: string,
+    branch: string,
+    state: "open" | "closed",
+  ): Promise<{ number: number }[]>;
 }
