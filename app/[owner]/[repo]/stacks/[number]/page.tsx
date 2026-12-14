@@ -8,6 +8,7 @@ import {
   findBlocker,
   type LoadedStack,
   loadStack,
+  needsRebase,
   StackPullMissing,
   stackFetchedAt,
   stackLines,
@@ -107,7 +108,8 @@ export default async function StackPage(props: Props) {
         </div>
         <h1 className="mt-1 text-2xl font-semibold">Stack #{stack.number}</h1>
         <p className="mt-2 text-sm text-secondary">
-          <StackBadge stack={stack} /> · {pulls.length} pull requests · {merged} merged · into{" "}
+          <StackBadge stack={stack} /> · {merged} of {pulls.length} merged{" "}
+          <MergeProgress pulls={pulls} /> · into{" "}
           <code className="font-mono">{stack.base.ref}</code> ·{" "}
           <LinesChanged additions={lines.additions} deletions={lines.deletions} />{" "}
           {lines.exact ? "lines in total" : "lines, summed across pull requests"}
@@ -365,6 +367,7 @@ function PullCard({
             <QuickLink href={`${pr.html_url}/files`}>Files changed</QuickLink>
           </span>
         </div>
+        <ReadinessRow pr={pr} position={position} />
 
         {pr.body_html?.trim() && (
           <details className="group mt-3">
@@ -381,6 +384,90 @@ function PullCard({
         )}
       </div>
     </div>
+  );
+}
+
+/** One segment per layer, bottom first, filled in as they merge. */
+function MergeProgress({ pulls }: { pulls: PullRequest[] }) {
+  return (
+    <span aria-hidden className="inline-flex translate-y-[-1px] gap-0.5 align-middle">
+      {pulls.map((pr) => (
+        <span
+          key={pr.number}
+          className={`h-1.5 w-3 rounded-full ${
+            pr.merged_at ? "bg-purple-500 dark:bg-purple-400" : "bg-neutral-200 dark:bg-neutral-800"
+          }`}
+        />
+      ))}
+    </span>
+  );
+}
+
+const CHECKS = {
+  success: { label: "CI passing", dot: "bg-green-500" },
+  failure: { label: "CI failing", dot: "bg-red-500" },
+  pending: { label: "CI running", dot: "bg-amber-400" },
+  none: { label: "No CI", dot: "bg-neutral-300 dark:bg-neutral-700" },
+} as const;
+
+const REVIEW = {
+  approved: { label: "Approved", color: "text-green-700 dark:text-green-400" },
+  changes_requested: { label: "Changes requested", color: "text-red-700 dark:text-red-400" },
+  review_required: { label: "Review required", color: "text-amber-700 dark:text-amber-400" },
+} as const;
+
+/** CI, review and merge state for an open layer, when GitHub gave it. */
+function ReadinessRow({ pr, position }: { pr: PullRequest; position: number }) {
+  const state = pr.readiness;
+  if (pr.state !== "open" || !state) return null;
+  const checks = CHECKS[state.checks];
+  const review = state.review_decision && REVIEW[state.review_decision];
+  const threads = state.threads.length;
+  const blocks = needsRebase(pr, position);
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-secondary">
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden className={`size-2 rounded-full ${checks.dot}`} />
+        {checks.label}
+      </span>
+      {review && <span className={review.color}>{review.label}</span>}
+      {threads > 0 && (
+        <a href={`${pr.html_url}/files`} className="hover:text-foreground hover:underline">
+          {threads} open {threads === 1 ? "thread" : "threads"}
+        </a>
+      )}
+      {state.mergeable === "conflicting" && (
+        <Pill className="bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">Conflicts</Pill>
+      )}
+      {state.needs_rebase && (
+        <Pill
+          className={
+            blocks
+              ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+              : "bg-neutral-100 text-secondary dark:bg-neutral-800"
+          }
+          title={`${pr.base.ref} has commits this branch doesn't`}
+        >
+          {blocks ? "Needs rebase" : `Behind ${pr.base.ref}`}
+        </Pill>
+      )}
+    </div>
+  );
+}
+
+function Pill({
+  className,
+  title,
+  children,
+}: {
+  className: string;
+  title?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span title={title} className={`rounded-full px-2 py-px font-medium ${className}`}>
+      {children}
+    </span>
   );
 }
 

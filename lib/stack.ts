@@ -24,6 +24,7 @@ export {
   describeBlocker,
   findBlocker,
   type LoadedStack,
+  needsRebase,
   pullLookupToJson,
   pullStatus,
   stackFetchedAt,
