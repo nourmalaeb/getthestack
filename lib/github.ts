@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { assertRepo, isValidOwner } from "./core/repo";
 import { parseReadiness, readinessQuery, type ReadinessResponse } from "./core/readiness";
 import { DiffTooLarge, GitHubError, type PullRequest, type Stack } from "./core/types";
 import { API, getGitHubToken, invalidateGitHubToken } from "./github-token";
@@ -140,23 +141,10 @@ async function gh<T>(path: string, options?: Options): Promise<T> {
   return (await ghFetched<T>(path, options)).data;
 }
 
-// owner/repo arrive URL-decoded from route params and are interpolated into
-// API paths and redirects, so only allow what GitHub itself allows.
-const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
-const REPO = /^[A-Za-z0-9._-]{1,100}$/;
-
-export function isValidOwner(owner: string) {
-  return OWNER.test(owner);
-}
-
-function assertRepo(owner: string, repo: string) {
-  if (!OWNER.test(owner) || !REPO.test(repo) || repo === "." || repo === "..") {
-    throw new GitHubError(404, "Invalid repository");
-  }
-}
+export { isValidOwner };
 
 export function getUser(owner: string) {
-  if (!OWNER.test(owner)) throw new GitHubError(404, "Invalid owner");
+  if (!isValidOwner(owner)) throw new GitHubError(404, "Invalid owner");
   // Covers organizations too.
   return gh<{ login: string }>(`/users/${owner}`);
 }

@@ -14,12 +14,31 @@ this renders a public one.
 | `/{owner}/{repo}/stack/{n}` | Redirects to the stack page, with or without `.md`/`.json`. You can swap `github.com` for this site in a stack link |
 | `/{owner}/{repo}/pull/{n}` | Redirects to the stack that PR belongs to, focused on it. `.md`/`.json` return that stack directly, or `stacked: false` for a PR that isn't in one. You can swap `github.com` for this site in a PR link |
 | `/{owner}/{repo}/branch/{name}` | The same, for the PR from that branch. `/tree/{name}` redirects here, mirroring github.com |
+| `/{owner}/{repo}/stacks/{n}/files` | The whole stack's diff, each file labelled with the layers that changed it |
+| `/{owner}/{repo}/stacks/{n}.diff`, `/stacks/{n}/{position}.diff`, `/pull/{n}.diff` | Plain-text diffs: the whole stack, one layer, or one PR |
+| `/{owner}/{repo}/stacks.json`, `.md` | The repo's stacks, newest first, with `?state=` and `?author=` |
 | `/go?q=…` | Accepts a pasted PR/stack/branch URL or `owner/repo#123` |
 | `/llms.txt` | Describes these URLs, their parameters, the JSON schema and errors, for LLMs and agents |
 
 The `.md` and `.json` URLs take `?focus={pr}`, `?bodies=none|first-paragraph|full`,
 `?fields=…` (JSON) and `?fresh=1`, send ETags and CORS headers, and return
 errors with a `code`. See [`public/llms.txt`](public/llms.txt) for the details.
+
+## CLI
+
+The site only reads public repos. For private ones, `cli/` is a command line
+tool that gives the same Markdown and JSON through your own `gh` login, so
+your token never leaves your machine.
+
+```bash
+pnpm build:cli
+cli/dist/getthestack.mjs                          # the current branch's stack
+cli/dist/getthestack.mjs o/r#12 --json --threads  # any PR, stack or branch
+```
+
+It takes the same targets as `/go` and the same options as the `.md` and
+`.json` URLs; `--help` lists them. It needs [`gh`](https://cli.github.com),
+logged in.
 
 ## Development
 
@@ -37,4 +56,4 @@ A stack page costs 2 + (number of PRs) requests, cached for 60s. The `.md` and
 `.json` versions skip the line total, so they cost one less. Starting from a PR
 adds one request, and from a branch one or two. `?fresh=1` and the page's
 Refresh button skip the cache only for data over 10 seconds old. Only public
-repos are supported for now.
+repos are served; the CLI covers private ones.

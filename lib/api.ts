@@ -1,6 +1,6 @@
 import "server-only";
 import type { NextRequest } from "next/server";
-import { BODIES, type Bodies } from "@/lib/core/description";
+import { parseBodies, parseList, parsePositive } from "@/lib/core/options";
 import {
   isStackState,
   STACK_STATES,
@@ -69,36 +69,6 @@ function errorResponse(
     : new Response(`${message}\n`, { status, headers });
 }
 
-/** A positive whole number, e.g. a pull request number. */
-function positiveInteger(params: URLSearchParams, name: string) {
-  const value = params.get(name);
-  if (value === null) return undefined;
-  const n = Number(value);
-  if (!/^\d+$/.test(value) || n <= 0) {
-    throw new InvalidOption(name, `${name} must be a pull request number, not ${JSON.stringify(value)}`);
-  }
-  return n;
-}
-
-function bodies(params: URLSearchParams) {
-  const value = params.get("bodies");
-  if (value === null) return undefined;
-  if (!(BODIES as readonly string[]).includes(value)) {
-    throw new InvalidOption("bodies", `bodies must be one of ${BODIES.join(", ")}`);
-  }
-  return value as Bodies;
-}
-
-/** A comma-separated list, e.g. ?fields=number,status. Checked when used. */
-function list(params: URLSearchParams, name: string) {
-  const value = params.get(name);
-  if (value === null) return undefined;
-  return value
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
 /** A yes/no parameter: ?name=1 (or bare ?name, or true), or 0 or false. */
 function flag(params: URLSearchParams, name: string) {
   const value = params.get(name);
@@ -113,9 +83,9 @@ function flag(params: URLSearchParams, name: string) {
  */
 function stackOptions(params: URLSearchParams): StackOptions {
   return {
-    focus: positiveInteger(params, "focus"),
-    bodies: bodies(params),
-    fields: list(params, "fields"),
+    focus: parsePositive(params.get("focus"), "focus"),
+    bodies: parseBodies(params.get("bodies")),
+    fields: parseList(params.get("fields")),
     threads: flag(params, "threads"),
   };
 }

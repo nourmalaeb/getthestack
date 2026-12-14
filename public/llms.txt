@@ -152,7 +152,7 @@ Example, `/nourmalaeb/getthestack/pull/4.json?bodies=first-paragraph`, cut to tw
 
 From the `.md`, `.json` and `.diff` URLs:
 
-- 404 `not_found`: no such stack, pull request, branch or repository, or the repository is private.
+- 404 `not_found`: no such stack, pull request, branch or repository, or the repository is private. For private repositories, the `getthestack` CLI gives the same Markdown and JSON through the user's own `gh` login (see the README).
 - 400 `invalid_parameter`: a query parameter can't be used; the message says which and why.
 - 422 `too_large`: a diff too large to serve.
 - 503 `rate_limited`: GitHub's rate limit was hit. `Retry-After` says how many seconds to wait.
