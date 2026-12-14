@@ -361,26 +361,27 @@ function PullCard({
             <PullStatus pr={pr} />
           </span>
         </div>
-        {/* The links keep their own column, so the meta can wrap beside them. */}
-        <div className="mt-2 flex flex-col gap-2 text-sm text-secondary sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>#{pr.number}</span>
-            <span className="flex items-center gap-1.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={pr.user.avatar_url} alt="" width={16} height={16} className="rounded-full" />
-              {pr.user.login}
-            </span>
-            <LinesChanged additions={pr.additions} deletions={pr.deletions} />
-            <span>{count(pr.changed_files, "file")}</span>
-            {pr.comments + pr.review_comments > 0 && (
-              <span>{count(pr.comments + pr.review_comments, "comment")}</span>
-            )}
-            <Readiness pr={pr} position={position} />
-          </div>
-          <span className="flex shrink-0 gap-1.5">
-            <QuickLink href={pr.html_url}>Conversation</QuickLink>
-            <QuickLink href={`${pr.html_url}/files`}>Files changed</QuickLink>
+        {/* The title links to the pull request, the line counts to its diff. */}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary">
+          <span>#{pr.number}</span>
+          <span className="flex items-center gap-1.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={pr.user.avatar_url} alt="" width={16} height={16} className="rounded-full" />
+            {pr.user.login}
           </span>
+          <a
+            href={`${pr.html_url}/files`}
+            title="Files changed"
+            className="rounded-sm hover:underline"
+          >
+            <span className="sr-only">Files changed: </span>
+            <LinesChanged additions={pr.additions} deletions={pr.deletions} />
+          </a>
+          <span>{count(pr.changed_files, "file")}</span>
+          {pr.comments + pr.review_comments > 0 && (
+            <span>{count(pr.comments + pr.review_comments, "comment")}</span>
+          )}
+          <Readiness pr={pr} position={position} />
         </div>
 
         {pr.body_html?.trim() && (
@@ -518,17 +519,6 @@ function Title({ text }: { text: string }) {
     ) : (
       word
     ),
-  );
-}
-
-function QuickLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={href}
-      className="rounded-md border border-neutral-200 px-2 py-0.5 text-xs text-secondary transition-colors hover:border-neutral-400 hover:text-foreground dark:border-neutral-800 dark:text-secondary dark:hover:border-neutral-600"
-    >
-      {children}
-    </a>
   );
 }
 
