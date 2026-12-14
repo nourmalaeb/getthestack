@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
         permanent: false,
       },
       {
-        source: "/:owner/:repo/stack/:number(\\d+)\\.:format(md|json)",
+        source: "/:owner/:repo/stack/:number(\\d+)\\.:format(md|json|diff)",
         destination: "/:owner/:repo/stacks/:number.:format",
         permanent: false,
       },
@@ -51,6 +51,15 @@ const nextConfig: NextConfig = {
         source: `${STACK}\\.json`,
         destination: "/:owner/:repo/stacks/:number/json",
       },
+      // Diffs: the whole stack's, and one layer's own (1 is the bottom).
+      {
+        source: `${STACK}\\.diff`,
+        destination: "/:owner/:repo/stacks/:number/diff",
+      },
+      {
+        source: `${STACK}/:position(\\d+)\\.diff`,
+        destination: "/:owner/:repo/stacks/:number/diff/:position",
+      },
       // Content negotiation: agents that ask for Markdown get it at the
       // same URL a person would share.
       {
@@ -66,6 +75,10 @@ const nextConfig: NextConfig = {
       {
         source: `${PULL}\\.json`,
         destination: "/:owner/:repo/pull/:number/json",
+      },
+      {
+        source: `${PULL}\\.diff`,
+        destination: "/:owner/:repo/pull/:number/diff",
       },
       {
         source: PULL,
@@ -95,8 +108,9 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
-      { source: `${STACK}\\.:format(md|json)`, headers: CORS },
-      { source: `${PULL}\\.:format(md|json)`, headers: CORS },
+      { source: `${STACK}\\.:format(md|json|diff)`, headers: CORS },
+      { source: `${STACK}/:position(\\d+)\\.diff`, headers: CORS },
+      { source: `${PULL}\\.:format(md|json|diff)`, headers: CORS },
       { source: "/:owner/:repo/branch/:name(.+)\\.:format(json|md)", headers: CORS },
       // The same URLs a person would share, when they're asked for Markdown.
       { source: STACK, has: WANTS_MARKDOWN, headers: CORS },

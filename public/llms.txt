@@ -18,6 +18,16 @@ Paths below are relative to this site's origin. Anywhere a GitHub URL has `githu
 - `/{owner}/{repo}/pull/{n}` and `/{owner}/{repo}/branch/{name}` (or `/tree/{name}`) as HTML: redirect to the stack page, focused on that pull request.
 - `/go?q={input}`: accepts a pasted PR, stack or branch URL, or `owner/repo#123`, and redirects to the matching page.
 
+## Diffs
+
+Plain text in `git diff` format, ready for `git apply` or a reviewer:
+
+- `/{owner}/{repo}/stacks/{n}/{position}.diff`: one layer's own changes, against the layer below it (or the stack's base, for position 1). The same diff a reviewer of that pull request sees. Position 1 is the bottom.
+- `/{owner}/{repo}/stacks/{n}.diff`: the whole stack's changes at once: one diff from just before the bottom pull request to the top one. If that can't be made (the base branch is gone, or unrelated work landed between the stack's merges), it is each layer's diff in turn, bottom first.
+- `/{owner}/{repo}/pull/{n}.diff`: a pull request's own diff, stacked or not.
+
+Over 100,000 changed lines or 10 MB, or a diff GitHub won't generate, is a 422 `too_large`: fetch the branches and use git. Only `?fresh=1` applies here.
+
 ## Query parameters
 
 All work on the `.md` and `.json` URLs above (stacks, pull requests and branches):
@@ -130,18 +140,19 @@ Example, `/nourmalaeb/getthestack/pull/4.json?bodies=first-paragraph`, cut to tw
 
 ## Errors
 
-From the `.md` and `.json` URLs:
+From the `.md`, `.json` and `.diff` URLs:
 
 - 404 `not_found`: no such stack, pull request, branch or repository, or the repository is private.
 - 400 `invalid_parameter`: a query parameter can't be used; the message says which and why.
+- 422 `too_large`: a diff too large to serve.
 - 503 `rate_limited`: GitHub's rate limit was hit. `Retry-After` says how many seconds to wait.
 - 502 `upstream_error`: another GitHub API failure.
 
-The `.json` URLs return errors as `{ "error": "message", "code": "not_found", "retry_after": 30 }` (`retry_after` only when rate limited). The `.md` URLs return the message as plain text. HTML pages show an error page instead.
+The `.json` URLs return errors as `{ "error": "message", "code": "not_found", "retry_after": 30 }` (`retry_after` only when rate limited). The `.md` and `.diff` URLs return the message as plain text. HTML pages show an error page instead.
 
 ## Caching and CORS
 
 - Data comes live from the GitHub API and is cached for about 60 seconds. `fetched_at` and the Markdown's "Data as of" line say how old it is; `?fresh=1` refetches.
-- `.md` and `.json` responses have an `ETag`. Send it back as `If-None-Match` to get a `304 Not Modified` when nothing changed. The body includes `fetched_at`, so it changes whenever the cache refetches.
+- `.md`, `.json` and `.diff` responses have an `ETag`. Send it back as `If-None-Match` to get a `304 Not Modified` when nothing changed. The body includes `fetched_at`, so it changes whenever the cache refetches.
 - They're served with `Access-Control-Allow-Origin: *`, and answer CORS preflights, so browser code on any site can fetch them, `If-None-Match` included.
 - Only public repositories are served; anything else is a 404.

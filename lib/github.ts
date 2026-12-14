@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { GitHubError, type PullRequest, type Readiness, type Stack } from "./core/types";
+import { DiffTooLarge, GitHubError, type PullRequest, type Readiness, type Stack } from "./core/types";
 import { API, getGitHubToken, invalidateGitHubToken } from "./github-token";
 
 export { GitHubError };
@@ -31,13 +31,19 @@ type Options = {
 };
 
 /**
- * A GitHub API response, and when GitHub sent it. Responses are cached, so
- * that may be up to REVALIDATE_SECONDS ago.
+ * The most diff we serve. GitHub will send a 100 MB compare; past this it's
+ * a job for git, and it would only sit in memory.
  */
-async function ghFetched<T>(
+const MAX_DIFF_BYTES = 10 * 1024 * 1024;
+
+/**
+ * A successful GitHub API response, unread, and when GitHub sent it.
+ * Responses are cached, so that may be up to REVALIDATE_SECONDS ago.
+ */
+async function ghResponse(
   path: string,
   { accept = "application/vnd.github+json", tags, body }: Options = {},
-): Promise<{ data: T; fetchedAt: string }> {
+) {
   const request = (token: string | undefined) => {
     const headers: HeadersInit = { Accept: accept };
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -83,7 +89,49 @@ async function ghFetched<T>(
   // when the cached copy was read.
   const date = Date.parse(res.headers.get("date") ?? "");
   const fetchedAt = new Date(Number.isNaN(date) ? Date.now() : date).toISOString();
-  return { data: await res.json(), fetchedAt };
+  return { res, fetchedAt };
+}
+
+/** A GitHub API response's JSON, and when GitHub sent it. */
+async function ghFetched<T>(path: string, options?: Options) {
+  const { res, fetchedAt } = await ghResponse(path, options);
+  return { data: (await res.json()) as T, fetchedAt };
+}
+
+/**
+ * A diff as text, refusing more than MAX_DIFF_BYTES. Cached like the rest, so
+ * a diff URL can't be used to run down the rate limit. The cache reads the
+ * whole body to store it, so the cap bounds what's served, not what's read:
+ * callers check a diff's likely size first where they can.
+ */
+async function ghDiff(path: string, tags?: string[]) {
+  let res: Response;
+  try {
+    ({ res } = await ghResponse(path, { accept: "application/vnd.github.diff", tags }));
+  } catch (e) {
+    // A diff GitHub won't generate: too many files or lines.
+    if (e instanceof GitHubError && e.status === 406) throw new DiffTooLarge();
+    throw e;
+  }
+  if (Number(res.headers.get("content-length")) > MAX_DIFF_BYTES) {
+    await res.body?.cancel();
+    throw new DiffTooLarge();
+  }
+  // No length given (compressed or chunked): count as it arrives.
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = res.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_DIFF_BYTES) {
+      await reader.cancel();
+      throw new DiffTooLarge();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 async function gh<T>(path: string, options?: Options): Promise<T> {
@@ -160,6 +208,23 @@ export async function compareLines(
     additions: files.reduce((sum, f) => sum + f.additions, 0),
     deletions: files.reduce((sum, f) => sum + f.deletions, 0),
   };
+}
+
+/** A pull request's own diff, against its base. GitHub refuses huge ones. */
+export async function getPullDiff(owner: string, repo: string, number: number) {
+  assertRepo(owner, repo);
+  return ghDiff(`/repos/${owner}/${repo}/pulls/${number}`, [cacheTag.pull(owner, repo, number)]);
+}
+
+/**
+ * The diff from the merge base of `base` and `head` to `head`. Unlike a pull
+ * request's, GitHub sends this however large it is, so check its size with
+ * compareLines first.
+ */
+export async function getCompareDiff(owner: string, repo: string, base: string, head: string) {
+  assertRepo(owner, repo);
+  const range = `${encodeURIComponent(base)}...${encodeURIComponent(head)}`;
+  return ghDiff(`/repos/${owner}/${repo}/compare/${range}`);
 }
 
 export async function getPull(owner: string, repo: string, number: number) {
