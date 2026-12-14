@@ -14,6 +14,7 @@ import {
   StackPullMissing,
   stackFetchedAt,
   stackLines,
+  stackStatus,
 } from "@/lib/stack";
 import { CopyButton } from "./copy-button";
 import { Freshness } from "./freshness";
@@ -116,7 +117,7 @@ export default async function StackPage(props: Props) {
           </span>
         </div>
         <p className="mt-2 text-sm leading-6 text-secondary">
-          <StackBadge stack={stack} pulls={pulls} />
+          <StackBadge stack={stack} />
           {ready && (
             <>
               {" · "}
@@ -277,14 +278,11 @@ function Blocked({ blocker }: { blocker: Blocker }) {
   );
 }
 
-function StackBadge({ stack, pulls }: { stack: Stack; pulls: PullRequest[] }) {
-  if (stack.open) return <span className="text-green-700 dark:text-green-400">Open</span>;
-  // GitHub closes a stack once its last layer merges; that's a finished one.
-  return pulls.every((p) => p.merged_at) ? (
-    <span className="text-purple-600 dark:text-purple-400">Merged</span>
-  ) : (
-    <span className="text-secondary">Closed</span>
-  );
+function StackBadge({ stack }: { stack: Stack }) {
+  const status = stackStatus(stack);
+  if (status === "open") return <span className="text-green-700 dark:text-green-400">Open</span>;
+  if (status === "merged") return <span className="text-purple-600 dark:text-purple-400">Merged</span>;
+  return <span className="text-secondary">Closed</span>;
 }
 
 /** Colors for the top of the stack's highlight bar and position number. */

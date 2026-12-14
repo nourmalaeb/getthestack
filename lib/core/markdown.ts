@@ -10,6 +10,8 @@ import {
   pullStatus,
   type StackOptions,
   stackFetchedAt,
+  type StackList,
+  stackStatus,
   trimThread,
 } from "./stack";
 import { type Bodies, containDescription, selectDescription } from "./description";
@@ -97,6 +99,39 @@ function focusLine({ number, position, below, above }: Focus, size: number, base
   const on = below ? `#${below.number}` : code(base);
   if (!above) return `${where} It builds on ${on}${size > 1 ? ", and nothing builds on it" : ""}.`;
   return `${where} It builds on ${on}, and #${above.number} builds on it.`;
+}
+
+/** A repo's stacks, newest first: one line each, with its layers. */
+export function stackListToMarkdown({ owner, repo, stacks, complete, fetched_at, filter }: StackList) {
+  const which = [
+    filter.state === "all" ? "All" : STATUS_LABEL[filter.state],
+    "stacks",
+    filter.author ? `with a pull request by @${filter.author}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const lines = [
+    `# Stacks · ${owner}/${repo}`,
+    "",
+    `${which}, newest first: ${count(stacks.length, "stack")}.`,
+    "",
+    ...asOf(fetched_at),
+    ...(complete ? [] : ["_The repository has more stacks than this list reads (1,000)._", ""]),
+  ];
+  if (!stacks.length) return lines.join("\n") + "\n";
+  lines.push(
+    "| Stack | Status | Base | Pull requests, bottom to top |",
+    "| --- | --- | --- | --- |",
+    ...stacks.map(
+      (s) =>
+        `| #${s.number} | ${STATUS_LABEL[stackStatus(s)]} | ${cell(code(s.base.ref))} | ${s.pull_requests
+          .map((p) => `#${p.number} (${STATUS_LABEL[pullStatus(p)].toLowerCase()})`)
+          .join(" → ")} |`,
+    ),
+    "",
+    `Each stack in full: /${owner}/${repo}/stacks/{n}.md`,
+  );
+  return lines.join("\n") + "\n";
 }
 
 /**

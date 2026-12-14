@@ -132,11 +132,64 @@ function pullData(pull: PullRequest) {
   return [pull, pull.readiness];
 }
 
-export function pullStatus(pr: PullRequest) {
+export function pullStatus(pr: Pick<PullRequest, "merged_at" | "state" | "draft">) {
   if (pr.merged_at) return "merged";
   if (pr.state === "closed") return "closed";
   if (pr.draft) return "draft";
   return "open";
+}
+
+/**
+ * A stack's state. GitHub closes a stack once its last layer merges, so a
+ * closed one with every layer merged is finished: merged.
+ */
+export function stackStatus(stack: Stack) {
+  if (stack.open) return "open";
+  return stack.pull_requests.every((p) => p.merged_at) ? "merged" : "closed";
+}
+
+/** A repo's stacks, newest first, as getStacks gave them and filtered. */
+export type StackList = {
+  owner: string;
+  repo: string;
+  stacks: Stack[];
+  /** False when the repo has more stacks than were read. */
+  complete: boolean;
+  fetched_at?: string;
+  /** The filters that were applied. */
+  filter: { state: StackState; author?: string };
+};
+
+export const STACK_STATES = ["open", "closed", "all"] as const;
+export type StackState = (typeof STACK_STATES)[number];
+
+export function isStackState(state: string): state is StackState {
+  return (STACK_STATES as readonly string[]).includes(state);
+}
+
+export function stackListToJson({ owner, repo, stacks, complete, fetched_at, filter }: StackList) {
+  return {
+    owner,
+    repo,
+    fetched_at: fetched_at ?? null,
+    state: filter.state,
+    author: filter.author ?? null,
+    // False when the repo has more stacks than one list reads (1,000).
+    complete,
+    stacks: stacks.map((s) => ({
+      number: s.number,
+      status: stackStatus(s),
+      base: s.base.ref,
+      created_at: s.created_at,
+      // Bottom of the stack (merges first) to top.
+      pull_requests: s.pull_requests.map((p, i) => ({
+        position: i + 1,
+        number: p.number,
+        head: p.head.ref,
+        status: pullStatus(p),
+      })),
+    })),
+  };
 }
 
 /** Why a pull request can't merge yet. */

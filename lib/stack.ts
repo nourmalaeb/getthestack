@@ -7,6 +7,8 @@ import {
   loadStack as loadFrom,
   type PullLookup,
   pullFetchedAt,
+  type StackList,
+  type StackState,
   stackFetchedAt,
 } from "@/lib/core/stack";
 import { DiffTooLarge, NoBranchPull, type PullRequest, type StackSource } from "@/lib/core/types";
@@ -19,7 +21,9 @@ import {
   getCompareFiles,
   getPull,
   getPullDiff,
+  getPullAuthors,
   getPullFiles,
+  getStacks,
   getReadiness,
   getStack,
 } from "@/lib/github";
@@ -33,6 +37,8 @@ export {
   pullLookupToJson,
   pullStatus,
   stackFetchedAt,
+  stackListToJson,
+  stackStatus,
   stackToJson,
 } from "@/lib/core/stack";
 export { StackPullMissing } from "@/lib/core/types";
@@ -132,6 +138,42 @@ export function loadBranch(owner: string, repo: string, branch: string, options:
       fetchedAt: lookupFetchedAt(lookup),
     }),
     [cacheTag.branch(owner, repo, branch)],
+  );
+}
+
+/** Which of a repo's stacks to list. */
+export type ListFilter = { state: StackState; author?: string };
+
+/**
+ * A repo's stacks, newest first, filtered. GitHub can't filter them, so all
+ * are read and filtered here; `author` keeps stacks with a pull request by
+ * that login, looked up in one batch for the stacks left after `state`.
+ */
+export function loadStacks(
+  owner: string,
+  repo: string,
+  filter: ListFilter,
+  options: Freshness = {},
+): Promise<StackList> {
+  return load(
+    options,
+    async () => {
+      const { stacks, complete, fetched_at } = await getStacks(owner, repo);
+      let kept = stacks.filter((s) => filter.state === "all" || s.open === (filter.state === "open"));
+      if (filter.author) {
+        const login = filter.author.toLowerCase();
+        const authors = await getPullAuthors(
+          owner,
+          repo,
+          kept.flatMap((s) => s.pull_requests.map((p) => p.number)),
+        );
+        kept = kept.filter((s) =>
+          s.pull_requests.some((p) => authors.get(p.number)?.toLowerCase() === login),
+        );
+      }
+      return { owner, repo, stacks: kept, complete, fetched_at, filter };
+    },
+    (list) => ({ tags: [cacheTag.stacks(owner, repo)], fetchedAt: list.fetched_at }),
   );
 }
 

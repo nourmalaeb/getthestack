@@ -19,6 +19,15 @@ Paths below are relative to this site's origin. Anywhere a GitHub URL has `githu
 - `/{owner}/{repo}/pull/{n}` and `/{owner}/{repo}/branch/{name}` (or `/tree/{name}`) as HTML: redirect to the stack page, focused on that pull request.
 - `/go?q={input}`: accepts a pasted PR, stack or branch URL, or `owner/repo#123`, and redirects to the matching page.
 
+## Listing a repo's stacks
+
+- `/{owner}/{repo}/stacks.json` and `/{owner}/{repo}/stacks.md`: the repo's stacks, newest first, each with its pull requests bottom to top.
+- `?state=open|closed|all`: default `all`. A stack GitHub closed after its last layer merged has status `merged`.
+- `?author={login}`: only stacks with at least one pull request by that login.
+- `?fresh=1` works as below.
+
+JSON: `{ owner, repo, fetched_at, state, author, complete, stacks }`. Each stack is `{ number, status, base, created_at, pull_requests }`, where `status` is `open`, `merged` or `closed`, and each pull request is `{ position, number, head, status }`. `complete` is false when the repo has more stacks than one list reads (1,000). For titles, authors and merge state, fetch the stack itself.
+
 ## Diffs
 
 Plain text in `git diff` format, ready for `git apply` or a reviewer:
