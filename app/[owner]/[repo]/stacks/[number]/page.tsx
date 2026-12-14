@@ -251,22 +251,22 @@ async function Missing({
   // that's probably what was meant, so offer a link to it. A link, not a
   // redirect: with cached data, pull request and stack pages could otherwise
   // send the reader around in circles.
-  let pr;
+  let found;
   try {
-    pr = await findPull(owner, repo, number);
+    found = await findPull(owner, repo, number);
   } catch (e) {
     if (!(e instanceof GitHubError)) throw e;
     if (e.retryAfter) return <MissingTarget {...props} diagnosis={uncheckedAfter(e)} />;
   }
   // Unless it claims to be in this very stack (a cached copy from before the
   // stack was deleted): its page would send the reader straight back here.
-  const pullInstead = pr && pr.stack?.number !== pr.number ? pr.number : undefined;
+  const pullInstead = found && found.stack !== found.pull.number ? found.pull.number : undefined;
 
   return (
     <MissingTarget
       {...props}
       diagnosis={await diagnose(owner, repo)}
-      noPullEither={pr === null}
+      noPullEither={found === null}
       pullInstead={pullInstead}
     />
   );

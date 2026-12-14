@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { GitHubError, getPull, getRepo, getUser, isValidOwner } from "./github";
+import { withPullStack } from "./core/stack";
+import { findPullStack, GitHubError, getPull, getRepo, getUser, isValidOwner } from "./github";
 
 export type Kind = "pull" | "stacks";
 
@@ -30,14 +31,16 @@ function isNotFound(e: unknown) {
 }
 
 /**
- * A pull request, or null if there's no such one. Cached per request, so
- * metadata and page share one lookup. Other errors propagate.
+ * A pull request and the number of its stack (null if it isn't in one), or
+ * null if there's no such pull request. Cached per request, so metadata and
+ * page share one lookup. Other errors propagate.
  */
 export const findPull = cache(async (owner: string, repo: string, number: string) => {
   const n = Number(number);
   if (!Number.isInteger(n) || n <= 0) return null;
   try {
-    return await getPull(owner, repo, n);
+    const [pull, stack] = await withPullStack(getPull(owner, repo, n), findPullStack(owner, repo, n));
+    return { pull, stack: stack.number };
   } catch (e) {
     if (isNotFound(e)) return null;
     throw e;

@@ -130,14 +130,10 @@ export type PullRequest = {
    * Null when it's closed or merged, or the source couldn't get it.
    */
   readiness?: Readiness | null;
-  stack?: {
-    id: number;
-    number: number;
-    position: number;
-    size: number;
-    base: { ref: string; sha: string };
-  } | null;
 };
+
+/** Which stack a pull request is in, from GitHub's stacks?pull_request= answer. */
+export type PullStack = { number: number | null; fetched_at?: string };
 
 /**
  * Where stack data comes from. The site reads GitHub with its own app token
@@ -147,6 +143,12 @@ export type PullRequest = {
 export interface StackSource {
   getStack(owner: string, repo: string, number: number): Promise<Stack>;
   getPull(owner: string, repo: string, number: number): Promise<PullRequest>;
+  /**
+   * The number of the stack pull request `number` is in, or null if it isn't
+   * in one (or the repo has no stacks). Doesn't check the repo is public:
+   * call it alongside getPull, which does.
+   */
+  findPullStack(owner: string, repo: string, number: number): Promise<PullStack>;
   /** Pull requests from `branch` in the repo itself (not forks), newest first. */
   getBranchPulls(
     owner: string,

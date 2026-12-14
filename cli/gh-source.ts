@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { parseReadiness, readinessQuery, type ReadinessResponse } from "../lib/core/readiness";
 import { assertRepo } from "../lib/core/repo";
+import { pullStack } from "../lib/core/stack";
 import { GitHubError, type PullRequest, type Stack, type StackSource } from "../lib/core/types";
 
 /** Pull request bodies can be long, and a stack has several. */
@@ -57,6 +58,19 @@ export const ghSource: StackSource = {
       "application/vnd.github.full+json",
     );
     return { ...pr, fetched_at: now() };
+  },
+
+  async findPullStack(owner, repo, number) {
+    assertRepo(owner, repo);
+    // The pull request itself doesn't say.
+    const path = `/repos/${owner}/${repo}/stacks?pull_request=${number}`;
+    try {
+      return pullStack(await api<Stack[]>(path), number, now());
+    } catch (e) {
+      // A repo with no stacks.
+      if (e instanceof GhError && e.status === 404) return pullStack([], number);
+      throw e;
+    }
   },
 
   async getBranchPulls(owner, repo, branch, state) {

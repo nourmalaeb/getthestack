@@ -4,6 +4,7 @@ import {
   InvalidOption,
   NoBranchPull,
   type PullRequest,
+  type PullStack,
   type Readiness,
   type ReviewThread,
   type Stack,
@@ -84,12 +85,34 @@ export async function loadPull(
   repo: string,
   number: string,
 ): Promise<PullLookup> {
-  const pull = await source.getPull(owner, repo, toNumber(number, "pull request"));
-  if (!pull.stack) {
+  const n = toNumber(number, "pull request");
+  const [found, stack] = await withPullStack(
+    source.getPull(owner, repo, n),
+    source.findPullStack(owner, repo, n),
+  );
+  // As old as the older of the two answers, so ?fresh=1 refreshes both.
+  const pull = { ...found, fetched_at: fetchedAt(found, stack) };
+  if (stack.number === null) {
     const [withState] = await withReadiness(source, owner, repo, [pull]);
     return { pull: withState, loaded: null };
   }
-  return { pull, loaded: await loadStack(source, owner, repo, String(pull.stack.number)) };
+  return { pull, loaded: await loadStack(source, owner, repo, String(stack.number)) };
+}
+
+/** The stack in `stacks` that has pull request `number`, as a PullStack. */
+export function pullStack(stacks: Stack[], number: number, fetchedAt?: string): PullStack {
+  const stack = stacks.find((s) => s.pull_requests.some((p) => p.number === number));
+  return { number: stack?.number ?? null, fetched_at: fetchedAt };
+}
+
+/**
+ * Both lookups, run at once, but the pull request's error first: a missing or
+ * private pull request should fail the same way whatever the stacks endpoint
+ * says.
+ */
+export async function withPullStack<P>(pull: Promise<P>, stack: Promise<PullStack>) {
+  stack.catch(() => {}); // Reported below, if the pull request is found.
+  return [await pull, await stack] as const;
 }
 
 /**

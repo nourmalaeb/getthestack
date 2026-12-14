@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { assertRepo, isValidOwner } from "./core/repo";
 import { pullField, pullNodes, type RepositoryResponse, repositoryQuery } from "./core/graphql";
 import { parseReadiness, readinessQuery, type ReadinessResponse } from "./core/readiness";
+import { pullStack } from "./core/stack";
 import { DiffTooLarge, GitHubError, type PullRequest, type Stack } from "./core/types";
 import { API, getGitHubToken, invalidateGitHubToken } from "./github-token";
 
@@ -315,6 +316,25 @@ export async function getPull(owner: string, repo: string, number: number) {
   // ones, so don't rely on GitHub to hide them.
   if (pr.base.repo.private) throw new GitHubError(404, "Not found");
   return { ...pr, fetched_at: fetchedAt };
+}
+
+/**
+ * The stack pull request `number` is in (see StackSource.findPullStack). The
+ * pull request itself doesn't say.
+ */
+export async function findPullStack(owner: string, repo: string, number: number) {
+  assertRepo(owner, repo);
+  try {
+    const { data, fetchedAt } = await ghFetched<Stack[]>(
+      `/repos/${owner}/${repo}/stacks?pull_request=${number}`,
+      { tags: [cacheTag.pull(owner, repo, number), cacheTag.stacks(owner, repo)] },
+    );
+    return pullStack(data, number, fetchedAt);
+  } catch (e) {
+    // A repo with no stacks.
+    if (e instanceof GitHubError && e.status === 404) return pullStack([], number);
+    throw e;
+  }
 }
 
 /**
