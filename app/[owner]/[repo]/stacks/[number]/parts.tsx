@@ -34,19 +34,20 @@ export function StackBadge({ stack }: { stack: Stack }) {
 
 /**
  * One segment per layer, bottom first, filled in as they merge. 13px a layer
- * up to 8rem, then the segments narrow to share it, so a tall stack fits.
+ * up to 8rem, then the segments narrow to share it, but no narrower than 4px:
+ * past that the bar grows, and wraps if it's wider than the line.
  */
 export function MergeProgress({ pulls }: { pulls: Pick<PullRequest, "number" | "merged_at">[] }) {
   return (
     <span
       aria-hidden
-      className="inline-flex max-w-32 translate-y-[-1px] gap-px align-middle"
-      style={{ width: pulls.length * 13 }}
+      className="inline-flex max-w-full translate-y-[-1px] flex-wrap gap-px align-middle"
+      style={{ width: `max(min(${pulls.length * 13}px, 8rem), ${pulls.length * 5 - 1}px)` }}
     >
       {pulls.map((pr) => (
         <span
           key={pr.number}
-          className={`h-1.5 min-w-0 flex-1 rounded-full ${
+          className={`h-1.5 min-w-1 flex-1 rounded-full ${
             pr.merged_at ? "bg-purple-500 dark:bg-purple-400" : "bg-neutral-200 dark:bg-neutral-800"
           }`}
         />

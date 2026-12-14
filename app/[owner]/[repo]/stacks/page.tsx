@@ -157,7 +157,11 @@ export default async function StacksPage(props: Props) {
                     <StackBadge stack={stack} /> · {merged} of {count(pulls.length, "layer")}{" "}
                     merged <MergeProgress pulls={pulls} /> · into{" "}
                     <code className="font-mono">{stack.base.ref}</code> · opened{" "}
-                    <time dateTime={stack.created_at} title={stack.created_at}>
+                    <time
+                      dateTime={stack.created_at}
+                      title={stack.created_at}
+                      className="whitespace-nowrap"
+                    >
                       {shortDate(stack.created_at)}
                     </time>
                   </p>
