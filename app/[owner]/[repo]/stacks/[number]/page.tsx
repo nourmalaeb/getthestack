@@ -4,6 +4,7 @@ import { MissingTarget } from "@/app/missing-target";
 import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
 import { GitHubError, type PullRequest, type Stack } from "@/lib/github";
 import {
+  type Blocker,
   describeBlocker,
   findBlocker,
   type LoadedStack,
@@ -67,6 +68,7 @@ export default async function StackPage(props: Props) {
   const fetchedAt = stackFetchedAt(loaded);
   const focus = await focusParam(props, pulls);
   const merged = pulls.filter((p) => p.merged_at).length;
+  const { blocker, ready } = findBlocker(loaded);
   // Top of the stack first, so the base branch sits at the bottom. StackList
   // flips it if the reader prefers bottom first.
   const topDown = [...pulls].reverse();
@@ -82,17 +84,21 @@ export default async function StackPage(props: Props) {
       {/* React hoists this into <head>. Set here rather than in metadata
           alternates so the href stays relative without a metadataBase. */}
       <link rel="alternate" type="text/markdown" href={markdownHref} />
-      <header className="mb-8">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <a
-            href={`https://github.com/${owner}/${repo}`}
-            className="text-sm text-secondary hover:underline"
-          >
-            {owner}/{repo}
-          </a>
+      <header className="mb-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <div>
+            <a
+              href={`https://github.com/${owner}/${repo}`}
+              className="text-sm text-secondary hover:underline"
+            >
+              {owner}/{repo}
+            </a>
+            <h1 className="mt-1 text-2xl font-semibold">Stack #{stack.number}</h1>
+          </div>
           {/* For pasting into an LLM or agent. */}
-          <span className="flex flex-wrap items-center gap-1.5 text-xs text-secondary">
-            <a href={markdownHref} className="hover:text-foreground hover:underline">
+          <span className="flex flex-wrap items-center gap-1.5 pb-1 text-xs text-secondary">
+            {/* Copy link covers it where space is short. */}
+            <a href={markdownHref} className="hover:text-foreground hover:underline max-sm:hidden">
               Markdown
             </a>
             <CopyButton href={markdownHref} copy="url">
@@ -106,44 +112,55 @@ export default async function StackPage(props: Props) {
             </CopyButton>
           </span>
         </div>
-        <h1 className="mt-1 text-2xl font-semibold">Stack #{stack.number}</h1>
-        <p className="mt-2 text-sm text-secondary">
-          <StackBadge stack={stack} /> · {merged} of {pulls.length} merged{" "}
-          <MergeProgress pulls={pulls} /> · into{" "}
+        <p className="mt-2 text-sm leading-6 text-secondary">
+          <StackBadge stack={stack} />
+          {ready && (
+            <>
+              {" · "}
+              <span
+                className="font-medium text-green-700 dark:text-green-400"
+                title="Every open layer can merge"
+              >
+                Ready to merge
+              </span>
+            </>
+          )}
+          {" · "}
+          {merged} of {pulls.length} merged <MergeProgress pulls={pulls} /> · into{" "}
           <code className="font-mono">{stack.base.ref}</code> ·{" "}
-          <LinesChanged additions={lines.additions} deletions={lines.deletions} />{" "}
-          {lines.exact ? "lines in total" : "lines, summed across pull requests"}
+          <span title={lines.exact ? "Lines changed by the whole stack" : "Lines changed, summed across pull requests"}>
+            <LinesChanged additions={lines.additions} deletions={lines.deletions} />
+            {!lines.exact && " (sum)"}
+          </span>
+          {fetchedAt && (
+            <>
+              {" · "}
+              <Freshness
+                fetchedAt={fetchedAt}
+                owner={owner}
+                repo={repo}
+                number={String(stack.number)}
+              />
+            </>
+          )}
         </p>
-        <Blocking loaded={loaded} />
-        {fetchedAt && (
-          <div className="mt-2 text-xs text-secondary">
-            <Freshness
-              fetchedAt={fetchedAt}
-              owner={owner}
-              repo={repo}
-              number={String(stack.number)}
-            />
-          </div>
-        )}
-        <div className="mt-5 flex flex-col items-start gap-3 text-sm text-secondary sm:flex-row sm:justify-between sm:gap-4">
-          {/* Both versions render; CSS shows the one for the saved order, so
-              it's right before hydration. */}
-          <p aria-live="polite">
-            <span className="bottom-up:hidden">
-              <span className="font-medium">↓ Top of the stack first.</span> The bottom pull request
-              merges into <code className="font-mono">{stack.base.ref}</code> first, and each one
-              builds on the one below it.
-            </span>
-            <span className="hidden bottom-up:inline">
-              <span className="font-medium">↑ Bottom of the stack first.</span> The first pull
-              request merges into <code className="font-mono">{stack.base.ref}</code> first, and
-              each one builds on the one above it.
-            </span>
-          </p>
-          <ReverseButton />
-        </div>
+        {blocker && <Blocked blocker={blocker} />}
       </header>
 
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-secondary">
+        {/* Both versions render; CSS shows the one for the saved order, so
+            it's right before hydration. */}
+        <p aria-live="polite">
+          <span className="bottom-up:hidden">
+            <span className="font-medium">↓ Top of the stack first</span>
+            <span className="max-sm:hidden">, so it merges from the bottom up</span>
+          </span>
+          <span className="hidden bottom-up:inline">
+            <span className="font-medium">↑ Bottom of the stack first</span>, in merge order
+          </span>
+        </p>
+        <ReverseButton />
+      </div>
       <StackList
         items={topDown.map((pr, i) => (
           <li key={pr.number} id={layerId(pulls.length - i)} className="scroll-mt-4">
@@ -242,23 +259,14 @@ function numberColumnWidth(size: number) {
   return `${String(size).length}ch`;
 }
 
-/** What's holding the stack up, or that nothing is. */
-function Blocking({ loaded }: { loaded: LoadedStack }) {
-  const { blocker, ready } = findBlocker(loaded);
-  if (blocker) {
-    return (
-      <p className="mt-3 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-        <span className="font-medium">Blocked:</span>{" "}
-        <a href={`#${layerId(blocker.position)}`} className="hover:underline">
-          {describeBlocker(blocker)}
-        </a>
-      </p>
-    );
-  }
-  if (!ready) return null;
+/** What's holding the stack up, linking to that layer. */
+function Blocked({ blocker }: { blocker: Blocker }) {
   return (
-    <p className="mt-3 rounded-md bg-green-100 px-3 py-2 text-sm text-green-800 dark:bg-green-950 dark:text-green-300">
-      <span className="font-medium">Ready:</span> every open layer can merge.
+    <p className="mt-3 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+      <span className="font-medium">Blocked:</span>{" "}
+      <a href={`#${layerId(blocker.position)}`} className="hover:underline">
+        {describeBlocker(blocker)}
+      </a>
     </p>
   );
 }
