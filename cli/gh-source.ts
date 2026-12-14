@@ -52,13 +52,25 @@ export const ghSource: StackSource = {
 
   async getPull(owner, repo, number) {
     assertRepo(owner, repo);
-    const [pr, stacks] = await Promise.all([
-      // full+json adds body_html alongside the raw Markdown body.
-      api<PullRequest>(`/repos/${owner}/${repo}/pulls/${number}`, "application/vnd.github.full+json"),
-      // The pull request doesn't say which stack it's in.
-      api<Stack[]>(`/repos/${owner}/${repo}/stacks?pull_request=${number}`),
-    ]);
-    return { ...pr, stack: pr.stack ?? pullStack(stacks, number), fetched_at: now() };
+    // full+json adds body_html alongside the raw Markdown body.
+    const pr = await api<PullRequest>(
+      `/repos/${owner}/${repo}/pulls/${number}`,
+      "application/vnd.github.full+json",
+    );
+    return { ...pr, fetched_at: now() };
+  },
+
+  async findPullStack(owner, repo, number) {
+    assertRepo(owner, repo);
+    // The pull request itself doesn't say.
+    const path = `/repos/${owner}/${repo}/stacks?pull_request=${number}`;
+    try {
+      return pullStack(await api<Stack[]>(path), number, now());
+    } catch (e) {
+      // A repo with no stacks.
+      if (e instanceof GhError && e.status === 404) return pullStack([], number);
+      throw e;
+    }
   },
 
   async getBranchPulls(owner, repo, branch, state) {

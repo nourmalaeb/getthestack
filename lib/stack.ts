@@ -17,6 +17,7 @@ import {
   GitHubError,
   getBranchPulls,
   type DiffFile,
+  findPullStack,
   getCompareDiff,
   getCompareFiles,
   getPull,
@@ -43,7 +44,7 @@ export {
 export { StackPullMissing } from "@/lib/core/types";
 
 /** Public repos only, read with the site's own credentials. */
-const github: StackSource = { getStack, getPull, getBranchPulls, getReadiness };
+const github: StackSource = { getStack, getPull, findPullStack, getBranchPulls, getReadiness };
 
 /**
  * Data at least this old can be fetched again on request (?fresh=1 or the

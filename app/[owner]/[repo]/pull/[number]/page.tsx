@@ -12,9 +12,9 @@ type Props = PageProps<"/[owner]/[repo]/pull/[number]">;
 async function lookup(props: Props) {
   const { owner, repo, number } = await props.params;
   try {
-    return { pr: await findPull(owner, repo, number) };
+    return { found: await findPull(owner, repo, number) };
   } catch (e) {
-    if (e instanceof GitHubError && e.retryAfter) return { pr: null, rateLimited: e };
+    if (e instanceof GitHubError && e.retryAfter) return { found: null, rateLimited: e };
     throw e;
   }
 }
@@ -23,10 +23,10 @@ async function lookup(props: Props) {
 // a stack redirect.
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { owner, repo } = await props.params;
-  const { pr, rateLimited } = await lookup(props);
+  const { found, rateLimited } = await lookup(props);
   return {
-    title: pr
-      ? `#${pr.number} · ${owner}/${repo}`
+    title: found
+      ? `#${found.pull.number} · ${owner}/${repo}`
       : rateLimited
         ? "Couldn't check pull request"
         : "Pull request not found",
@@ -38,9 +38,9 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 // and land on the stack that PR belongs to.
 export default async function PullRedirect(props: Props) {
   const { owner, repo, number } = await props.params;
-  const { pr, rateLimited } = await lookup(props);
+  const { found, rateLimited } = await lookup(props);
 
-  if (!pr) {
+  if (!found) {
     return (
       <MissingTarget
         kind="pull"
@@ -54,7 +54,8 @@ export default async function PullRedirect(props: Props) {
 
   // Keep which pull request the reader came from, so the stack page can
   // point it out.
-  if (pr.stack) redirect(`/${owner}/${repo}/stacks/${pr.stack.number}?focus=${pr.number}`);
+  const { pull: pr, stack } = found;
+  if (stack !== null) redirect(`/${owner}/${repo}/stacks/${stack}?focus=${pr.number}`);
 
   return (
     <main className="mx-auto flex w-full min-h-full flex-col grow justify-center">

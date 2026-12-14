@@ -307,26 +307,34 @@ export async function getCompareDiff(owner: string, repo: string, base: string, 
 
 export async function getPull(owner: string, repo: string, number: number) {
   assertRepo(owner, repo);
-  const tags = [cacheTag.pull(owner, repo, number)];
-  const [{ data: pr, fetchedAt }, stacks] = await Promise.all([
-    // full+json adds body_html alongside the raw markdown body.
-    ghFetched<PullRequest>(`/repos/${owner}/${repo}/pulls/${number}`, {
-      accept: "application/vnd.github.full+json",
-      tags,
-    }),
-    // The pull request doesn't say which stack it's in.
-    ghFetched<Stack[]>(`/repos/${owner}/${repo}/stacks?pull_request=${number}`, {
-      tags: [...tags, cacheTag.stacks(owner, repo)],
-    }),
-  ]);
+  // full+json adds body_html alongside the raw markdown body.
+  const { data: pr, fetchedAt } = await ghFetched<PullRequest>(
+    `/repos/${owner}/${repo}/pulls/${number}`,
+    { accept: "application/vnd.github.full+json", tags: [cacheTag.pull(owner, repo, number)] },
+  );
   // Only public repos are supported. The token may be able to read private
   // ones, so don't rely on GitHub to hide them.
   if (pr.base.repo.private) throw new GitHubError(404, "Not found");
-  return {
-    ...pr,
-    stack: pr.stack ?? pullStack(stacks.data, number),
-    fetched_at: [fetchedAt, stacks.fetchedAt].sort()[0],
-  };
+  return { ...pr, fetched_at: fetchedAt };
+}
+
+/**
+ * The stack pull request `number` is in (see StackSource.findPullStack). The
+ * pull request itself doesn't say.
+ */
+export async function findPullStack(owner: string, repo: string, number: number) {
+  assertRepo(owner, repo);
+  try {
+    const { data, fetchedAt } = await ghFetched<Stack[]>(
+      `/repos/${owner}/${repo}/stacks?pull_request=${number}`,
+      { tags: [cacheTag.pull(owner, repo, number), cacheTag.stacks(owner, repo)] },
+    );
+    return pullStack(data, number, fetchedAt);
+  } catch (e) {
+    // A repo with no stacks.
+    if (e instanceof GitHubError && e.status === 404) return pullStack([], number);
+    throw e;
+  }
 }
 
 /**
