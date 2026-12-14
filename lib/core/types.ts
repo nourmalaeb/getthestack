@@ -22,6 +22,13 @@ export class StackPullMissing extends GitHubError {
   }
 }
 
+/** A diff too large to serve: GitHub refused it, or it's over our limit. */
+export class DiffTooLarge extends GitHubError {
+  constructor() {
+    super(406, "This diff is too large to serve. Fetch the branches and use git diff.");
+  }
+}
+
 /**
  * No pull request from a branch. Unlike other 404s it can come from cached
  * data (an empty list), so it says when that was fetched.

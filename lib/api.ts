@@ -3,10 +3,15 @@ import type { NextRequest } from "next/server";
 import { BODIES, type Bodies } from "@/lib/core/description";
 import type { StackOptions } from "@/lib/core/stack";
 import type { Freshness } from "@/lib/stack";
-import { GitHubError, InvalidOption, StackPullMissing } from "@/lib/core/types";
+import { DiffTooLarge, GitHubError, InvalidOption, StackPullMissing } from "@/lib/core/types";
 
 /** Stable, machine-readable reasons a data route failed. */
-type ErrorCode = "not_found" | "invalid_parameter" | "rate_limited" | "upstream_error";
+type ErrorCode =
+  | "not_found"
+  | "invalid_parameter"
+  | "rate_limited"
+  | "too_large"
+  | "upstream_error";
 
 /** What to send for a failure of one of the data routes. */
 type ApiError = {
@@ -26,6 +31,7 @@ function toApiError(e: unknown, notFound: string): ApiError {
   if (e instanceof InvalidOption) return { status: 400, code: "invalid_parameter", message: e.message };
   if (!(e instanceof GitHubError)) throw e;
   if (e instanceof StackPullMissing) return { status: 404, code: "not_found", message: e.message };
+  if (e instanceof DiffTooLarge) return { status: 422, code: "too_large", message: e.message };
   if (e.status === 404) return { status: 404, code: "not_found", message: notFound };
   if (e.retryAfter) {
     return {
@@ -184,5 +190,23 @@ export async function dataRoute<T>(
       : markdownResponse(req, render.md(data, options));
   } catch (e) {
     return errorResponse(e, "json" in render ? "json" : "text", notFound);
+  }
+}
+
+/**
+ * A diff route's whole response: plain text, with the same ETag, 304 and
+ * errors as the other data routes. Only ?fresh= applies.
+ */
+export async function diffRoute(
+  req: NextRequest,
+  load: (freshness: Freshness) => Promise<string>,
+  notFound: string,
+) {
+  try {
+    const diff = await load(freshness(req.nextUrl.searchParams));
+    // text/plain, not text/x-diff, so a browser shows it rather than saving it.
+    return await dataResponse(req, diff, "text/plain; charset=utf-8");
+  } catch (e) {
+    return errorResponse(e, "text", notFound);
   }
 }
