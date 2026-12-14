@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { refreshStack } from "./actions";
 
 /**
- * How old the stack's data is ("as of 40 s ago"), ticking while the page is
+ * How old the stack's data is ("updated 40 s ago"), ticking while the page is
  * open, and a button to fetch it again.
  */
 export function Freshness({
@@ -36,20 +36,20 @@ export function Freshness({
   }
 
   return (
-    <span className="flex items-center gap-1.5">
-      <span>
-        Data as of{" "}
-        {/* Server and browser clocks read a moment apart. */}
-        <time dateTime={fetchedAt} title={fetchedAt} suppressHydrationWarning>
-          {ago(now - Date.parse(fetchedAt))}
-        </time>
-      </span>
+    <span className="whitespace-nowrap">
+      updated{" "}
+      {/* Server and browser clocks read a moment apart. */}
+      <time dateTime={fetchedAt} title={fetchedAt} suppressHydrationWarning>
+        {ago(now - Date.parse(fetchedAt))}
+      </time>{" "}
       <button
         type="button"
         onClick={refresh}
         disabled={pending}
-        className="rounded-md border border-neutral-200 px-2 py-0.5 text-xs text-secondary transition-colors hover:border-neutral-400 hover:text-foreground disabled:opacity-60 dark:border-neutral-800 dark:text-secondary dark:hover:border-neutral-600"
+        title="Fetch from GitHub again"
+        className="rounded-md px-1 text-secondary transition-colors hover:bg-neutral-100 hover:text-foreground disabled:opacity-60 dark:hover:bg-neutral-800"
       >
+        <span aria-hidden>↻</span>{" "}
         <span aria-live="polite">{pending ? "Refreshing…" : (error ?? "Refresh")}</span>
       </button>
     </span>
