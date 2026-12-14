@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { GitHubError, type PullRequest, type Stack } from "./core/types";
 import { API, getGitHubToken, invalidateGitHubToken } from "./github-token";
 
@@ -16,8 +17,10 @@ export const cacheTag = {
   stack: (owner: string, repo: string, n: number) => `stack:${owner}/${repo}/${n}`.toLowerCase(),
   pull: (owner: string, repo: string, n: number) => `pull:${owner}/${repo}/${n}`.toLowerCase(),
   branch: (owner: string, repo: string, branch: string) =>
-    // Tags are capped at 256 characters; branch names can be longer.
-    `branch:${owner}/${repo}/`.toLowerCase() + branch.slice(0, 200),
+    // Tags are capped at 256 characters, and owner, repo and branch together
+    // can be longer. A hash keeps every branch's tag short and its own.
+    `branch:${owner}/${repo}/`.toLowerCase() +
+    createHash("sha256").update(branch).digest("base64url").slice(0, 22),
 };
 
 type Options = { accept?: string; tag?: string };
