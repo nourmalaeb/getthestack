@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { MissingTarget } from "@/app/missing-target";
+import { count } from "@/lib/core/markdown";
 import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
 import { GitHubError, type PullRequest, type Stack } from "@/lib/github";
 import {
@@ -113,7 +114,7 @@ export default async function StackPage(props: Props) {
           </span>
         </div>
         <p className="mt-2 text-sm leading-6 text-secondary">
-          <StackBadge stack={stack} />
+          <StackBadge stack={stack} pulls={pulls} />
           {ready && (
             <>
               {" · "}
@@ -271,9 +272,11 @@ function Blocked({ blocker }: { blocker: Blocker }) {
   );
 }
 
-function StackBadge({ stack }: { stack: Stack }) {
-  return stack.open ? (
-    <span className="text-green-600 dark:text-green-400">Open</span>
+function StackBadge({ stack, pulls }: { stack: Stack; pulls: PullRequest[] }) {
+  if (stack.open) return <span className="text-green-600 dark:text-green-400">Open</span>;
+  // GitHub closes a stack once its last layer merges; that's a finished one.
+  return pulls.every((p) => p.merged_at) ? (
+    <span className="text-purple-600 dark:text-purple-400">Merged</span>
   ) : (
     <span className="text-secondary">Closed</span>
   );
@@ -341,9 +344,10 @@ function PullCard({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="font-medium leading-snug">
+          {/* Long words (a URL, a class name) break anywhere rather than overflow. */}
+          <h2 className="font-medium leading-snug wrap-anywhere">
             <a href={pr.html_url} className="hover:underline">
-              {pr.title}
+              <Title text={pr.title} />
             </a>
           </h2>
           {/* Stacked on narrow screens so the title keeps its width. */}
@@ -366,9 +370,9 @@ function PullCard({
             {pr.user.login}
           </span>
           <LinesChanged additions={pr.additions} deletions={pr.deletions} />
-          <span>{pr.changed_files} files</span>
+          <span>{count(pr.changed_files, "file")}</span>
           {pr.comments + pr.review_comments > 0 && (
-            <span>{pr.comments + pr.review_comments} comments</span>
+            <span>{count(pr.comments + pr.review_comments, "comment")}</span>
           )}
           <span className="ml-auto flex gap-1.5">
             <QuickLink href={pr.html_url}>Conversation</QuickLink>
@@ -441,7 +445,7 @@ function ReadinessRow({ pr, position }: { pr: PullRequest; position: number }) {
       {review && <span className={review.color}>{review.label}</span>}
       {threads > 0 && (
         <a href={`${pr.html_url}/files`} className="hover:text-foreground hover:underline">
-          {threads} open {threads === 1 ? "thread" : "threads"}
+          {count(threads, "open thread")}
         </a>
       )}
       {state.mergeable === "conflicting" && (
@@ -494,11 +498,33 @@ function TopLabel() {
 function LinesChanged({ additions, deletions }: { additions: number; deletions: number }) {
   return (
     <span className="font-mono whitespace-nowrap">
-      <span className="text-green-600 dark:text-green-400">
-        +{additions.toLocaleString("en-US")}
-      </span>{" "}
-      <span className="text-red-600 dark:text-red-400">−{deletions.toLocaleString("en-US")}</span>
+      {/* Like GitHub, a side with nothing in it is left out. */}
+      {(additions > 0 || deletions === 0) && (
+        <span className="text-green-600 dark:text-green-400">
+          +{additions.toLocaleString("en-US")}
+        </span>
+      )}
+      {additions > 0 && deletions > 0 && " "}
+      {deletions > 0 && (
+        <span className="text-red-600 dark:text-red-400">−{deletions.toLocaleString("en-US")}</span>
+      )}
     </span>
+  );
+}
+
+/**
+ * A pull request title, with short code-like words (?threads=1, a/b.ts) kept
+ * on one line: browsers may otherwise break right after a ? or a /.
+ */
+function Title({ text }: { text: string }) {
+  return text.split(/(\s+)/).map((word, i) =>
+    /[?=/&]/.test(word) && word.length <= 30 ? (
+      <span key={i} className="whitespace-nowrap">
+        {word}
+      </span>
+    ) : (
+      word
+    ),
   );
 }
 

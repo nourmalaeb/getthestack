@@ -224,7 +224,8 @@ function edgeLabel(position: number, size: number) {
   return "";
 }
 
-function count(n: number, noun: string) {
+/** E.g. "1 file", "3 files". */
+export function count(n: number, noun: string) {
   return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
