@@ -63,10 +63,7 @@ export function stackToMarkdown(loaded: LoadedStack, options: StackOptions = {})
 /** What's holding the stack up, or that nothing is. */
 function blockerLines(loaded: LoadedStack) {
   const { blocker, ready } = findBlocker(loaded);
-  if (blocker) {
-    const pr = loaded.pulls[blocker.position - 1];
-    return [`**Blocked:** ${describeBlocker(blocker, pr.base.ref, code)}`, ""];
-  }
+  if (blocker) return [`**Blocked:** ${describeBlocker(blocker, code)}`, ""];
   return ready ? ["**Ready:** every open layer can merge.", ""] : [];
 }
 
