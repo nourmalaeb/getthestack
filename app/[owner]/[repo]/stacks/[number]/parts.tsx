@@ -32,14 +32,21 @@ export function StackBadge({ stack }: { stack: Stack }) {
   return <span className="text-secondary">Closed</span>;
 }
 
-/** One segment per layer, bottom first, filled in as they merge. */
+/**
+ * One segment per layer, bottom first, filled in as they merge. 13px a layer
+ * up to 8rem, then the segments narrow to share it, so a tall stack fits.
+ */
 export function MergeProgress({ pulls }: { pulls: Pick<PullRequest, "number" | "merged_at">[] }) {
   return (
-    <span aria-hidden className="inline-flex translate-y-[-1px] gap-0.5 align-middle">
+    <span
+      aria-hidden
+      className="inline-flex max-w-32 translate-y-[-1px] gap-px align-middle"
+      style={{ width: pulls.length * 13 }}
+    >
       {pulls.map((pr) => (
         <span
           key={pr.number}
-          className={`h-1.5 w-3 rounded-full ${
+          className={`h-1.5 min-w-0 flex-1 rounded-full ${
             pr.merged_at ? "bg-purple-500 dark:bg-purple-400" : "bg-neutral-200 dark:bg-neutral-800"
           }`}
         />
