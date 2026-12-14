@@ -187,27 +187,47 @@ export async function getStack(owner: string, repo: string, number: number) {
 // The compare API lists at most this many files, with no marker when it stops.
 const COMPARE_MAX_FILES = 300;
 
+/** A file in a compare or a pull request. `patch` is missing for binary or huge files. */
+export type DiffFile = {
+  filename: string;
+  /** The old name, for a renamed file. */
+  previous_filename?: string;
+  status: "added" | "removed" | "modified" | "renamed" | "copied" | "changed" | "unchanged";
+  additions: number;
+  deletions: number;
+  patch?: string;
+};
+
 /**
- * Lines changed from the merge base of `base` and `head` to `head`. Null when
- * there are too many files for GitHub to list them all.
+ * The files changed from the merge base of `base` and `head` to `head`, with
+ * their patches. `complete` is false when there are too many for GitHub to
+ * list them all.
  */
-export async function compareLines(
-  owner: string,
-  repo: string,
-  base: string,
-  head: string,
-) {
+export async function getCompareFiles(owner: string, repo: string, base: string, head: string) {
   assertRepo(owner, repo);
   const range = `${encodeURIComponent(base)}...${encodeURIComponent(head)}`;
   // per_page limits the commits, which aren't needed; files are unaffected.
-  const { files = [] } = await gh<{
-    files?: { additions: number; deletions: number }[];
-  }>(`/repos/${owner}/${repo}/compare/${range}?per_page=1`);
-  if (files.length >= COMPARE_MAX_FILES) return null;
-  return {
-    additions: files.reduce((sum, f) => sum + f.additions, 0),
-    deletions: files.reduce((sum, f) => sum + f.deletions, 0),
-  };
+  const { files = [] } = await gh<{ files?: DiffFile[] }>(
+    `/repos/${owner}/${repo}/compare/${range}?per_page=1`,
+  );
+  return { files, complete: files.length < COMPARE_MAX_FILES };
+}
+
+/**
+ * The files a pull request changes, up to GitHub's limit of 3,000. Its
+ * changed_files says how many pages to ask for, all at once.
+ */
+export async function getPullFiles(owner: string, repo: string, number: number, changedFiles: number) {
+  assertRepo(owner, repo);
+  const pages = Math.min(30, Math.max(1, Math.ceil(changedFiles / 100)));
+  const batches = await Promise.all(
+    Array.from({ length: pages }, (_, i) =>
+      gh<DiffFile[]>(`/repos/${owner}/${repo}/pulls/${number}/files?per_page=100&page=${i + 1}`, {
+        tags: [cacheTag.pull(owner, repo, number)],
+      }),
+    ),
+  );
+  return batches.flat();
 }
 
 /** A pull request's own diff, against its base. GitHub refuses huge ones. */

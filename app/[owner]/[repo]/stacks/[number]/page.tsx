@@ -17,6 +17,7 @@ import {
 } from "@/lib/stack";
 import { CopyButton } from "./copy-button";
 import { Freshness } from "./freshness";
+import { LinesChanged, layerId } from "./parts";
 import { ReverseButton, StackList } from "./stack-order";
 
 type Props = PageProps<"/[owner]/[repo]/stacks/[number]">;
@@ -73,7 +74,8 @@ export default async function StackPage(props: Props) {
   // Top of the stack first, so the base branch sits at the bottom. StackList
   // flips it if the reader prefers bottom first.
   const topDown = [...pulls].reverse();
-  const markdownHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stacks/${stack.number}.md${
+  const stackHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stacks/${stack.number}`;
+  const markdownHref = `${stackHref}.md${
     focus ? `?focus=${focus}` : ""
   }`;
   // Any pull request in the stack identifies it; the top one is the least
@@ -130,7 +132,10 @@ export default async function StackPage(props: Props) {
           {merged} of {pulls.length} merged <MergeProgress pulls={pulls} /> · into{" "}
           <code className="font-mono">{stack.base.ref}</code> ·{" "}
           <span title={lines.exact ? "Lines changed by the whole stack" : "Lines changed, summed across pull requests"}>
-            <LinesChanged additions={lines.additions} deletions={lines.deletions} />
+            {/* The whole stack's diff, labelled by layer. */}
+            <a href={`${stackHref}/files`} className="hover:underline">
+              <LinesChanged additions={lines.additions} deletions={lines.deletions} />
+            </a>
             {!lines.exact && " (sum)"}
           </span>
           {fetchedAt && (
@@ -489,23 +494,6 @@ function Pill({
   );
 }
 
-function LinesChanged({ additions, deletions }: { additions: number; deletions: number }) {
-  return (
-    <span className="font-mono whitespace-nowrap">
-      {/* Like GitHub, a side with nothing in it is left out. */}
-      {(additions > 0 || deletions === 0) && (
-        <span className="text-green-700 dark:text-green-400">
-          +{additions.toLocaleString("en-US")}
-        </span>
-      )}
-      {additions > 0 && deletions > 0 && " "}
-      {deletions > 0 && (
-        <span className="text-red-600 dark:text-red-400">−{deletions.toLocaleString("en-US")}</span>
-      )}
-    </span>
-  );
-}
-
 /**
  * A pull request title, with short code-like words (?threads=1, a/b.ts) kept
  * on one line: browsers may otherwise break right after a ? or a /.
@@ -536,9 +524,4 @@ function PullStatus({ pr }: { pr: PullRequest }) {
       {label}
     </span>
   );
-}
-
-/** The anchor for a layer, by position (1 is the bottom), e.g. layer-2. */
-function layerId(position: number) {
-  return `layer-${position}`;
 }

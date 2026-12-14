@@ -9,15 +9,17 @@ import {
   pullFetchedAt,
   stackFetchedAt,
 } from "@/lib/core/stack";
-import { DiffTooLarge, NoBranchPull, type StackSource } from "@/lib/core/types";
+import { DiffTooLarge, NoBranchPull, type PullRequest, type StackSource } from "@/lib/core/types";
 import {
   cacheTag,
-  compareLines,
   GitHubError,
   getBranchPulls,
+  type DiffFile,
   getCompareDiff,
+  getCompareFiles,
   getPull,
   getPullDiff,
+  getPullFiles,
   getReadiness,
   getStack,
 } from "@/lib/github";
@@ -148,33 +150,91 @@ function stackRange({ stack, pulls }: LoadedStack) {
   return { start, end };
 }
 
-/**
- * Lines changed by the whole stack: one diff from just before the bottom pull
- * request to the top one. Falls back to the sum of the pull requests, where a
- * line changed in two of them counts twice, when that diff isn't available.
- */
-export async function stackLines(loaded: LoadedStack) {
-  const { owner, repo, pulls } = loaded;
-  const sum = {
+type Lines = { additions: number; deletions: number };
+
+/** The pull requests' lines added up: a line changed in two of them counts twice. */
+function sumLines(pulls: PullRequest[]): Lines {
+  return {
     additions: pulls.reduce((n, p) => n + p.additions, 0),
     deletions: pulls.reduce((n, p) => n + p.deletions, 0),
-    exact: false,
   };
-  const range = stackRange(loaded);
-  if (!range) return sum;
+}
 
+/**
+ * Whether a net diff's lines can be the stack's own. A net diff can't exceed
+ * the sum; if it does, unrelated work landed on the base branch between this
+ * stack's merges and is in the diff too.
+ */
+function fitsSum(net: Lines, sum: Lines) {
+  return net.additions <= sum.additions && net.deletions <= sum.deletions;
+}
+
+/** The whole stack's compare (see stackRange), or null if GitHub can't make it. */
+async function stackCompare(loaded: LoadedStack) {
+  const range = stackRange(loaded);
+  if (!range) return null;
   try {
-    const net = await compareLines(owner, repo, range.start, range.end);
-    // A net diff can't exceed the sum. If it does, unrelated work landed on the
-    // base branch between this stack's merges and is in the diff too.
-    if (net && net.additions <= sum.additions && net.deletions <= sum.deletions) {
-      return { ...net, exact: true };
-    }
+    return await getCompareFiles(loaded.owner, loaded.repo, range.start, range.end);
   } catch (e) {
     // E.g. the base branch is gone. Not worth failing the page over.
     if (!(e instanceof GitHubError)) throw e;
+    return null;
   }
-  return sum;
+}
+
+/** The compare's lines if they're the stack's own, otherwise the sum. */
+function linesOf(compare: Awaited<ReturnType<typeof stackCompare>>, pulls: PullRequest[]) {
+  const sum = sumLines(pulls);
+  if (compare?.complete) {
+    const net = {
+      additions: compare.files.reduce((n, f) => n + f.additions, 0),
+      deletions: compare.files.reduce((n, f) => n + f.deletions, 0),
+    };
+    if (fitsSum(net, sum)) return { ...net, exact: true };
+  }
+  return { ...sum, exact: false };
+}
+
+/**
+ * Lines changed by the whole stack: one diff from just before the bottom pull
+ * request to the top one. Falls back to the sum of the pull requests when
+ * that diff isn't available.
+ */
+export async function stackLines(loaded: LoadedStack) {
+  return linesOf(await stackCompare(loaded), loaded.pulls);
+}
+
+/** A file in the whole stack's diff, and the layers (by position) that changed it. */
+export type StackFile = DiffFile & { layers: number[] };
+
+/**
+ * The whole stack's changed files with their patches, from the same compare
+ * stackLines counts, each with the layers that changed it. `files` is null
+ * when that compare isn't available.
+ */
+export async function loadStackFiles(owner: string, repo: string, number: string) {
+  const loaded = await loadStack(owner, repo, number, { readiness: false });
+  // Each layer's files are only needed if the compare is usable, but asking
+  // for both at once saves waiting for one before the other.
+  const [compare, layerFiles] = await Promise.all([
+    stackCompare(loaded),
+    Promise.all(
+      loaded.pulls.map((p) =>
+        getPullFiles(owner, repo, p.number, p.changed_files).then(
+          (fs) =>
+            new Set(fs.flatMap((f) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]))),
+        ),
+      ),
+    ),
+  ]);
+  const lines = linesOf(compare, loaded.pulls);
+  if (!compare || !lines.exact) return { loaded, lines, files: null };
+  const layersOf = (f: DiffFile) =>
+    layerFiles.flatMap((names, i) =>
+      names.has(f.filename) || (f.previous_filename && names.has(f.previous_filename)) ? [i + 1] : [],
+    );
+  const files = compare.files.map((f): StackFile => ({ ...f, layers: layersOf(f) }));
+  return { loaded, lines, files };
 }
 
 /** More than this many changed lines is a job for git, not a URL. */
@@ -208,17 +268,12 @@ export async function loadStackDiff(
   const loaded = await loadStack(owner, repo, number, { ...options, readiness: false });
   const range = stackRange(loaded);
   if (!range) return "";
-  const sum = {
-    additions: loaded.pulls.reduce((n, p) => n + p.additions, 0),
-    deletions: loaded.pulls.reduce((n, p) => n + p.deletions, 0),
-  };
+  const sum = sumLines(loaded.pulls);
   // The sum bounds the net diff, and GitHub will send a compare of any size.
   if (sum.additions + sum.deletions > MAX_DIFF_LINES) throw new DiffTooLarge();
   try {
     const diff = await getCompareDiff(owner, repo, range.start, range.end);
-    const net = countDiff(diff);
-    // As in stackLines: more than the sum means unrelated work is in it.
-    if (net.additions <= sum.additions && net.deletions <= sum.deletions) return diff;
+    if (fitsSum(countDiff(diff), sum)) return diff;
   } catch (e) {
     // The base branch is gone (404) or the range can't be compared (422):
     // the layers' diffs may still be there. Anything else, such as a rate

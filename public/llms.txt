@@ -9,7 +9,8 @@ Paths below are relative to this site's origin. Anywhere a GitHub URL has `githu
 - `/{owner}/{repo}/stacks/{n}`: the stack as HTML. Send `Accept: text/markdown` to get the Markdown version at the same URL.
 - `/{owner}/{repo}/stacks/{n}.md`: the stack as Markdown. A summary table, then each pull request from the bottom of the stack (merges first) to the top, with status, author, branches, diff stats, links and description. Best for reading or reviewing a stack.
 - `/{owner}/{repo}/stacks/{n}.json`: the same data as JSON (schema below).
-- `/{owner}/{repo}/stack/{n}`: redirects to `/{owner}/{repo}/stacks/{n}`. `.md` and `.json` work here too.
+- `/{owner}/{repo}/stacks/{n}/files`: the whole stack's diff as HTML, each file labelled with the layers that changed it. For people; agents want the `.diff` URLs below.
+- `/{owner}/{repo}/stack/{n}`: redirects to `/{owner}/{repo}/stacks/{n}`. `.md`, `.json` and `.diff` work here too.
 
 ## Starting from a pull request or a branch
 
