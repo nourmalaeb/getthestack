@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { stackToMarkdown } from "@/lib/markdown";
+import { stackToMarkdown } from "@/lib/core/markdown";
 import { errorResponse, loadStack } from "@/lib/stack";
 
 // Served at /{owner}/{repo}/stacks/{n}.md, and at the stack URL itself when

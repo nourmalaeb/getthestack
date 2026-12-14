@@ -1,0 +1,82 @@
+// Shared by the site and anything else that renders a stack (e.g. a CLI), so
+// no Next.js or server-only imports here or anywhere under lib/core.
+
+export class GitHubError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    /** Seconds until the rate limit resets, when that's why the call failed. */
+    public retryAfter?: number,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * GitHub has the stack, but a pull request in it 404s (e.g. deleted). Still a
+ * 404, so the API routes treat it as not found.
+ */
+export class StackPullMissing extends GitHubError {
+  constructor(public pull: number) {
+    super(404, `Pull request #${pull} in the stack not found`);
+  }
+}
+
+export type StackPullRef = {
+  number: number;
+  state: "open" | "closed";
+  draft: boolean;
+  merged_at: string | null;
+  head: { ref: string; sha: string };
+};
+
+export type Stack = {
+  id: number;
+  number: number;
+  base: { ref: string };
+  open: boolean;
+  created_at: string;
+  /** Ordered bottom of the stack (closest to base) to top. */
+  pull_requests: StackPullRef[];
+};
+
+export type PullRequest = {
+  number: number;
+  title: string;
+  /** Raw markdown of the description. */
+  body?: string | null;
+  /** GitHub-rendered, sanitized HTML of the description. */
+  body_html?: string | null;
+  html_url: string;
+  state: "open" | "closed";
+  draft: boolean;
+  merged_at: string | null;
+  /** The landed commit once merged; a test merge before that. */
+  merge_commit_sha: string | null;
+  head: { ref: string; sha: string };
+  base: { ref: string; repo: { full_name: string; private: boolean } };
+  user: { login: string; avatar_url: string; html_url: string };
+  additions: number;
+  deletions: number;
+  changed_files: number;
+  comments: number;
+  review_comments: number;
+  updated_at: string;
+  stack?: {
+    id: number;
+    number: number;
+    position: number;
+    size: number;
+    base: { ref: string; sha: string };
+  } | null;
+};
+
+/**
+ * Where stack data comes from. The site reads GitHub with its own app token
+ * and serves public repos only; a CLI could read through `gh api` instead.
+ * Both throw GitHubError, with status 404 for anything not found.
+ */
+export interface StackSource {
+  getStack(owner: string, repo: string, number: number): Promise<Stack>;
+  getPull(owner: string, repo: string, number: number): Promise<PullRequest>;
+}
