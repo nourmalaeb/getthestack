@@ -1,23 +1,121 @@
 # getthestack
 
-> Shareable pages for GitHub stacked pull requests. GitHub's own stack page (`github.com/{owner}/{repo}/stack/{n}`) is a 404 when signed out; this site renders a public one.
+> Shareable pages for GitHub stacked pull requests. GitHub's own stack page (`github.com/{owner}/{repo}/stack/{n}`) is a 404 when signed out; this site renders a public one, plus Markdown and JSON versions for LLMs, agents and scripts.
 
-Paths below are relative to this site's origin. Anywhere a GitHub URL has `github.com/{owner}/{repo}/pull/{n}` or `github.com/{owner}/{repo}/stack/{n}`, you can swap `github.com` for this site's host.
+Paths below are relative to this site's origin. Anywhere a GitHub URL has `github.com/{owner}/{repo}/pull/{n}`, `github.com/{owner}/{repo}/stack/{n}` or `github.com/{owner}/{repo}/tree/{branch}`, you can swap `github.com` for this site's host.
 
-## Stack pages
+## Stacks
 
 - `/{owner}/{repo}/stacks/{n}`: the stack as HTML. Send `Accept: text/markdown` to get the Markdown version at the same URL.
-- `/{owner}/{repo}/stacks/{n}.md`: the stack as Markdown. Each pull request, from the bottom of the stack (merges first) to the top, with status, author, branches, diff stats, links and the full description. Best for reading or reviewing a stack.
-- `/{owner}/{repo}/stacks/{n}.json`: the same data as JSON, with pull requests in the same bottom-to-top order.
-
-## Finding a stack
-
+- `/{owner}/{repo}/stacks/{n}.md`: the stack as Markdown. A summary table, then each pull request from the bottom of the stack (merges first) to the top, with status, author, branches, diff stats, links and description. Best for reading or reviewing a stack.
+- `/{owner}/{repo}/stacks/{n}.json`: the same data as JSON (schema below).
 - `/{owner}/{repo}/stack/{n}`: redirects to `/{owner}/{repo}/stacks/{n}`. `.md` and `.json` work here too.
-- `/{owner}/{repo}/pull/{n}`: redirects to the stack that pull request belongs to.
-- `/go?q={input}`: accepts a pasted PR or stack URL, or `owner/repo#123`, and redirects to the matching page.
 
-## Notes
+## Starting from a pull request or a branch
 
-- Data comes live from the GitHub API and is cached for about 60 seconds.
+- `/{owner}/{repo}/pull/{n}.md` and `/{owner}/{repo}/pull/{n}.json`: the stack that pull request is in, focused on it (see `focus` below), in one request. For a pull request that isn't in a stack, see "Pull requests that aren't stacked". `Accept: text/markdown` on `/{owner}/{repo}/pull/{n}` works too.
+- `/{owner}/{repo}/branch/{name}.md` and `.json`: the same, for the pull request from branch `{name}` (an open one if there is one, else the newest closed or merged one). Branch names can contain slashes. A name ending in `.md` or `.json` is read as asking for that format. Branches in forks aren't found.
+- `/{owner}/{repo}/pull/{n}` and `/{owner}/{repo}/branch/{name}` (or `/tree/{name}`) as HTML: redirect to the stack page, focused on that pull request.
+- `/go?q={input}`: accepts a pasted PR, stack or branch URL, or `owner/repo#123`, and redirects to the matching page.
+
+## Query parameters
+
+All work on the `.md` and `.json` URLs above (stacks, pull requests and branches):
+
+- `?focus={pr}`: the pull request you're looking at. The Markdown opens with where it sits ("You are looking at #4, layer 3 of 5. It builds on #3, and #5 builds on it.") and marks its section; the JSON's `focus` gives its number and position. On pull request and branch URLs, the focus is always that pull request. A pull request that isn't in the stack is a 400.
+- `?bodies=none|first-paragraph|full`: how much of each description to include. Default `full`. `first-paragraph` is the first block that isn't a heading; the Markdown links to the full description when it's cut. Descriptions are most of the output, so `none` or `first-paragraph` keeps it small.
+- `?fields=number,status,head`: JSON only. Keep only these fields of each pull request. Unknown fields are a 400 that lists the valid ones.
+- `?fresh=1`: skip the cache and fetch from GitHub again, if the cached data is more than 10 seconds old. Use it right after a push or merge, or after opening a pull request from a branch the branch URL said had none.
+
+## JSON schema
+
+A stack, from `/stacks/{n}.json` (and from the pull request and branch URLs, with `stacked: true` first):
+
+- `owner`, `repo` (string): GitHub's casing.
+- `number` (number): the stack number.
+- `open` (boolean): whether GitHub still has the stack as open. It's false once its pull requests have all merged or closed.
+- `base` (string): the branch the bottom pull request merges into.
+- `created_at` (string, ISO 8601): when the stack was created.
+- `fetched_at` (string, ISO 8601): when this data was fetched from GitHub; the oldest of the responses behind it.
+- `focus` (object or null): `{ number, position }` of the focused pull request, or null without `?focus=`.
+- `pull_requests` (array): bottom of the stack to top, the order they merge in. Each has:
+  - `position` (number): 1 is the bottom, merging into `base`. Each later one builds on the one before it.
+  - `number`, `title`, `author` (GitHub login), `url`.
+  - `status`: `open`, `draft`, `merged` or `closed` (closed without merging).
+  - `head`, `base` (string): the pull request's branch, and the branch it merges into (the previous layer's `head`, or the stack's `base` for position 1).
+  - `additions`, `deletions`, `changed_files` (number): the pull request's own diff, against its base.
+  - `comments` (number): conversation and review comments together.
+  - `updated_at` (string, ISO 8601).
+  - `body` (string or null): the description as Markdown, cut to `?bodies=`. Null if it's empty or `bodies=none`.
+
+Example, `/nourmalaeb/getthestack/pull/4.json?bodies=first-paragraph`, cut to two pull requests:
+
+```json
+{
+  "stacked": true,
+  "owner": "nourmalaeb",
+  "repo": "getthestack",
+  "number": 7,
+  "open": false,
+  "base": "main",
+  "created_at": "2026-09-24T15:22:59Z",
+  "fetched_at": "2026-12-13T22:02:51.000Z",
+  "focus": { "number": 4, "position": 3 },
+  "pull_requests": [
+    {
+      "position": 1,
+      "number": 2,
+      "title": "Serve each stack as Markdown for LLMs and agents",
+      "status": "merged",
+      "author": "nourmalaeb",
+      "head": "llm/markdown",
+      "base": "main",
+      "additions": 270,
+      "deletions": 18,
+      "changed_files": 6,
+      "comments": 1,
+      "updated_at": "2026-10-04T18:43:27Z",
+      "url": "https://github.com/nourmalaeb/getthestack/pull/2",
+      "body": "First of a stack making the site readable by LLMs and agents (stack #7)."
+    },
+    {
+      "position": 2,
+      "number": 3,
+      "title": "Advertise the Markdown version from each stack page",
+      "status": "merged",
+      "author": "nourmalaeb",
+      "head": "llm/alternate-link",
+      "base": "llm/markdown",
+      "additions": 100,
+      "deletions": 6,
+      "changed_files": 2,
+      "comments": 1,
+      "updated_at": "2026-10-04T18:43:22Z",
+      "url": "https://github.com/nourmalaeb/getthestack/pull/3",
+      "body": "Adds `<link rel=\"alternate\" type=\"text/markdown\" href=\"….md\">` to each stack page, so agents reading the HTML can find the Markdown version."
+    }
+  ]
+}
+```
+
+## Pull requests that aren't stacked
+
+`/pull/{n}.json` (or a branch URL) for a pull request that isn't in a stack is a 200 with `"stacked": false`, `owner`, `repo`, `fetched_at` and `pull_request`: the same fields as above, without `position`. The Markdown says it isn't part of a stack and shows that pull request alone. The HTML page says the same.
+
+## Errors
+
+From the `.md` and `.json` URLs:
+
+- 404 `not_found`: no such stack, pull request, branch or repository, or the repository is private.
+- 400 `invalid_parameter`: a query parameter can't be used; the message says which and why.
+- 503 `rate_limited`: GitHub's rate limit was hit. `Retry-After` says how many seconds to wait.
+- 502 `upstream_error`: another GitHub API failure.
+
+The `.json` URLs return errors as `{ "error": "message", "code": "not_found", "retry_after": 30 }` (`retry_after` only when rate limited). The `.md` URLs return the message as plain text. HTML pages show an error page instead.
+
+## Caching and CORS
+
+- Data comes live from the GitHub API and is cached for about 60 seconds. `fetched_at` and the Markdown's "Data as of" line say how old it is; `?fresh=1` refetches.
+- `.md` and `.json` responses have an `ETag`. Send it back as `If-None-Match` to get a `304 Not Modified` when nothing changed. The body includes `fetched_at`, so it changes whenever the cache refetches.
+- They're served with `Access-Control-Allow-Origin: *`, and answer CORS preflights, so browser code on any site can fetch them, `If-None-Match` included.
 - Only public repositories are served; anything else is a 404.
-- From the `.md` and `.json` URLs, a 503 means GitHub's rate limit was hit (Retry-After says when to try again) and a 502 means another GitHub API failure. The `.json` URL returns errors as `{ "error": … }`. HTML pages show an error page instead.
