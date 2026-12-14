@@ -358,28 +358,30 @@ function PullCard({
                 You came from here
               </span>
             )}
-            {isTop && <TopLabel />}
             <PullStatus pr={pr} />
           </span>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary">
-          <span>#{pr.number}</span>
-          <span className="flex items-center gap-1.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={pr.user.avatar_url} alt="" width={16} height={16} className="rounded-full" />
-            {pr.user.login}
-          </span>
-          <LinesChanged additions={pr.additions} deletions={pr.deletions} />
-          <span>{count(pr.changed_files, "file")}</span>
-          {pr.comments + pr.review_comments > 0 && (
-            <span>{count(pr.comments + pr.review_comments, "comment")}</span>
-          )}
-          <span className="ml-auto flex gap-1.5">
+        {/* The links keep their own column, so the meta can wrap beside them. */}
+        <div className="mt-2 flex flex-col gap-2 text-sm text-secondary sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>#{pr.number}</span>
+            <span className="flex items-center gap-1.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={pr.user.avatar_url} alt="" width={16} height={16} className="rounded-full" />
+              {pr.user.login}
+            </span>
+            <LinesChanged additions={pr.additions} deletions={pr.deletions} />
+            <span>{count(pr.changed_files, "file")}</span>
+            {pr.comments + pr.review_comments > 0 && (
+              <span>{count(pr.comments + pr.review_comments, "comment")}</span>
+            )}
+            <Readiness pr={pr} position={position} />
+          </div>
+          <span className="flex shrink-0 gap-1.5">
             <QuickLink href={pr.html_url}>Conversation</QuickLink>
             <QuickLink href={`${pr.html_url}/files`}>Files changed</QuickLink>
           </span>
         </div>
-        <ReadinessRow pr={pr} position={position} />
 
         {pr.body_html?.trim() && (
           <details className="group mt-3">
@@ -428,8 +430,11 @@ const REVIEW = {
   review_required: { label: "Review required", color: "text-amber-700 dark:text-amber-400" },
 } as const;
 
-/** CI, review and merge state for an open layer, when GitHub gave it. */
-function ReadinessRow({ pr, position }: { pr: PullRequest; position: number }) {
+/**
+ * CI, review and merge state for an open layer, when GitHub gave it: items
+ * for the card's meta row.
+ */
+function Readiness({ pr, position }: { pr: PullRequest; position: number }) {
   const state = pr.readiness;
   if (pr.state !== "open" || !state) return null;
   const checks = CHECKS[state.checks];
@@ -437,7 +442,7 @@ function ReadinessRow({ pr, position }: { pr: PullRequest; position: number }) {
   const threads = state.threads.length;
   const blocks = needsRebase(pr, position);
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-secondary">
+    <>
       <span className="flex items-center gap-1.5">
         <span aria-hidden className={`size-2 rounded-full ${checks.dot}`} />
         {checks.label}
@@ -463,7 +468,7 @@ function ReadinessRow({ pr, position }: { pr: PullRequest; position: number }) {
           {blocks ? "Needs rebase" : `Behind ${pr.base.ref}`}
         </Pill>
       )}
-    </div>
+    </>
   );
 }
 
@@ -477,20 +482,8 @@ function Pill({
   children: React.ReactNode;
 }) {
   return (
-    <span title={title} className={`rounded-full px-2 py-px font-medium ${className}`}>
+    <span title={title} className={`rounded-full px-2 py-px text-xs font-medium ${className}`}>
       {children}
-    </span>
-  );
-}
-
-/** A pill with a gradient outline: the gradient shows through a 1px gap
- * around a background-colored inside, keeping the text readable. */
-function TopLabel() {
-  return (
-    <span aria-hidden className={`rounded-full p-px ${TOP_GRADIENT}`}>
-      <span className="block rounded-full bg-background px-2 py-px text-xs font-medium">
-        Top of stack
-      </span>
     </span>
   );
 }
