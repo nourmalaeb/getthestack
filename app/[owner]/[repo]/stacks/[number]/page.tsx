@@ -72,7 +72,7 @@ export default async function StackPage(props: Props) {
   }`;
   // Any pull request in the stack identifies it; the top one is the least
   // likely to have merged and gone.
-  const checkout = `gh stack checkout ${(pulls.at(-1) ?? pulls[0])?.html_url ?? stack.number}`;
+  const checkout = `gh stack checkout ${topDown[0]?.html_url ?? stack.number}`;
 
   return (
     <main className="mx-auto w-full max-w-3xl py-10">
@@ -141,8 +141,7 @@ export default async function StackPage(props: Props) {
 
       <StackList
         items={topDown.map((pr, i) => (
-          // An anchor per layer, e.g. #layer-2, to link straight to it.
-          <li key={pr.number} id={`layer-${pulls.length - i}`} className="scroll-mt-4">
+          <li key={pr.number} id={layerId(pulls.length - i)} className="scroll-mt-4">
             <PullCard
               pr={pr}
               position={pulls.length - i}
@@ -283,7 +282,7 @@ function PullCard({
       >
         {/* Links to this layer's anchor, so it can be copied and shared. */}
         <a
-          href={`#layer-${position}`}
+          href={`#${layerId(position)}`}
           aria-hidden
           tabIndex={-1}
           title={`Link to layer ${position}`}
@@ -409,4 +408,9 @@ function PullStatus({ pr }: { pr: PullRequest }) {
       {label}
     </span>
   );
+}
+
+/** The anchor for a layer, by position (1 is the bottom), e.g. layer-2. */
+function layerId(position: number) {
+  return `layer-${position}`;
 }
