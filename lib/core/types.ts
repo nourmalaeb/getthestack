@@ -99,8 +99,13 @@ export type Deployment = {
   environment: string;
   /** "inactive" once a newer deployment replaced it, or it was torn down. */
   state: "success" | "failure" | "pending" | "inactive";
-  /** The live site, e.g. a preview deployment's URL. */
+  /**
+   * The live site. For a Vercel preview, the branch's URL, which always shows
+   * its latest deployment; otherwise this deployment's own.
+   */
   url: string | null;
+  /** This deployment's own URL, for this commit. */
+  deployment_url: string | null;
   /** Its build log. */
   log_url: string | null;
   created_at: string;

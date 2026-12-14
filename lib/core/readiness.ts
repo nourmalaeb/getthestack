@@ -36,6 +36,7 @@ type GraphQLPull = {
   reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
   commits: { nodes: { commit: GraphQLCommit }[] };
   baseRef: { compare: { behindBy: number } | null } | null;
+  comments: { nodes: { author: { login: string } | null; body: string }[] };
   reviewThreads: {
     nodes: {
       isResolved: boolean;
@@ -149,6 +150,8 @@ export function readinessQuery(pulls: PullRequest[]) {
         }
       }
       baseRef { compare(headRef: "${sha}") { behindBy } }
+      # Vercel's bot comment has the branch's preview URL; it comes early.
+      comments(first: 5) { nodes { author { login } body } }
       reviewThreads(first: 100) {
         nodes {
           isResolved
@@ -186,7 +189,10 @@ export function parseReadiness(res: ReadinessResponse, pulls: PullRequest[], fet
       }),
       check_runs: sortChecks((contexts?.nodes ?? []).flatMap((c) => (c ? [toCheck(c)] : []))),
       checks_total: contexts?.totalCount ?? 0,
-      deployments: latestDeployments(commit?.deployments?.nodes ?? []),
+      deployments: latestDeployments(
+        commit?.deployments?.nodes ?? [],
+        vercelPreviews(pr.comments.nodes),
+      ),
       fetched_at: fetchedAt,
     });
   }
@@ -210,20 +216,69 @@ function sortChecks(checks: Check[]) {
   return checks.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
 
-/** The newest deployment to each environment, newest first. */
-function latestDeployments(nodes: NonNullable<GraphQLCommit["deployments"]>["nodes"]) {
+/**
+ * The newest deployment to each environment, newest first. `previews` are
+ * Vercel's branch URLs, by project, to use instead of a deployment's own.
+ */
+function latestDeployments(
+  nodes: NonNullable<GraphQLCommit["deployments"]>["nodes"],
+  previews: Map<string, string>,
+) {
   const byEnvironment = new Map<string, Deployment>();
   // GitHub lists them oldest first.
   for (const d of nodes.toReversed()) {
     if (!d?.environment || byEnvironment.has(d.environment)) continue;
     const status = d.latestStatus;
+    const url = status?.environmentUrl || null;
     byEnvironment.set(d.environment, {
       environment: d.environment,
       state: status ? (DEPLOYMENT[status.state] ?? "pending") : "pending",
-      url: status?.environmentUrl || null,
+      url: (url && branchPreview(url, previews)) ?? url,
+      deployment_url: url,
       log_url: status?.logUrl || null,
       created_at: d.createdAt,
     });
   }
   return [...byEnvironment.values()];
+}
+
+/**
+ * Vercel's branch preview URLs, by project name, from its bot's comment. The
+ * comment carries them as base64 JSON in a hidden `[vc]: #id:data` link
+ * definition; deployments only have each deployment's own URL.
+ */
+function vercelPreviews(comments: GraphQLPull["comments"]["nodes"]) {
+  const previews = new Map<string, string>();
+  const comment = comments.find((c) => c.author?.login === "vercel");
+  const data = comment?.body.match(/^\[vc\]: #[^:\s]*:([A-Za-z0-9+/=]+)/m)?.[1];
+  if (!data) return previews;
+  try {
+    const { projects } = JSON.parse(atob(data)) as {
+      projects?: { name?: unknown; previewUrl?: unknown }[];
+    };
+    for (const { name, previewUrl } of projects ?? []) {
+      if (typeof name === "string" && typeof previewUrl === "string" && previewUrl) {
+        previews.set(name, previewUrl.startsWith("https://") ? previewUrl : `https://${previewUrl}`);
+      }
+    }
+  } catch {
+    // Vercel changed its format: keep the deployments' own URLs.
+  }
+  return previews;
+}
+
+/**
+ * The branch URL for a Vercel deployment's own URL, e.g.
+ * getthestack-o7y3yxovf-nrmlb.vercel.app is getthestack's: the project name,
+ * then the deployment's id and the team.
+ */
+function branchPreview(url: string, previews: Map<string, string>) {
+  const host = URL.parse(url)?.hostname;
+  if (!host?.endsWith(".vercel.app")) return null;
+  for (const [name, preview] of previews) {
+    if (host.startsWith(`${name}-`)) return preview;
+  }
+  // Vercel shortens long project names in deployment URLs. With one project
+  // there's no doubt which it is.
+  return previews.size === 1 ? [...previews.values()][0] : null;
 }

@@ -78,7 +78,7 @@ A stack, from `/stacks/{n}.json` (and from the pull request and branch URLs, wit
     - `threads` (array): only with `?threads=1`. Each unresolved thread, oldest first: `path`, `line` (null once the code it was on has changed), `author` (null for a deleted account), `body` (its first comment, Markdown) and `url`.
     - `check_runs` (array): only with `?checks=1`. Each check on `head_sha`, failing first, of the first 100: `name`, `result` (`failure`, `pending`, `cancelled`, `success`, `neutral` or `skipped`) and `url` (its details, or null).
     - `checks_total` (number): only with `?checks=1`. How many checks there are, including any past the first 100.
-    - `deployments` (array): only with `?deployments=1`. The latest deployment of `head_sha` to each environment, newest first: `environment` (e.g. `Preview`), `state` (`success`, `failure`, `pending` or `inactive`), `url` (the live site, or null), `log_url` (its build log, or null) and `created_at`.
+    - `deployments` (array): only with `?deployments=1`. The latest deployment of `head_sha` to each environment, newest first: `environment` (e.g. `Preview`), `state` (`success`, `failure`, `pending` or `inactive`), `url` (the live site, or null; for a Vercel preview, the branch's URL, which always shows its latest deployment), `deployment_url` (this deployment's own URL, or null), `log_url` (its build log, or null) and `created_at`.
   - `additions`, `deletions`, `changed_files` (number): the pull request's own diff, against its base.
   - `comments` (number): conversation and review comments together.
   - `updated_at` (string, ISO 8601).
