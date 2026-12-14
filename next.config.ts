@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const STACK = "/:owner/:repo/stacks/:number(\\d+)";
+const PULL = "/:owner/:repo/pull/:number(\\d+)";
+const WANTS_MARKDOWN = [{ type: "header" as const, key: "accept", value: ".*text/markdown.*" }];
 
 const nextConfig: NextConfig = {
   // Mirrors github.com/{owner}/{repo}/stack/{n}: swap the domain on a GitHub
@@ -33,8 +35,22 @@ const nextConfig: NextConfig = {
       // same URL a person would share.
       {
         source: STACK,
-        has: [{ type: "header", key: "accept", value: ".*text/markdown.*" }],
+        has: WANTS_MARKDOWN,
         destination: "/:owner/:repo/stacks/:number/markdown",
+      },
+      // The same for a pull request: its stack, or a note that it isn't in one.
+      {
+        source: `${PULL}\\.md`,
+        destination: "/:owner/:repo/pull/:number/markdown",
+      },
+      {
+        source: `${PULL}\\.json`,
+        destination: "/:owner/:repo/pull/:number/json",
+      },
+      {
+        source: PULL,
+        has: WANTS_MARKDOWN,
+        destination: "/:owner/:repo/pull/:number/markdown",
       },
     ];
   },

@@ -25,18 +25,43 @@ export function stackToMarkdown({ owner, repo, stack, pulls }: LoadedStack) {
   ];
 
   pulls.forEach((pr, i) => {
-    lines.push("", ...pullToMarkdown(pr, i + 1, pulls.length));
+    lines.push("", ...pullToMarkdown(pr, { at: i + 1, size: pulls.length }));
   });
 
   return lines.join("\n") + "\n";
 }
 
-function pullToMarkdown(pr: PullRequest, position: number, size: number) {
-  const comments = pr.comments + pr.review_comments;
+/**
+ * A pull request looked up on its own: its stack, or a note that it isn't in
+ * one and the pull request alone.
+ */
+export function pullLookupToMarkdown(
+  owner: string,
+  repo: string,
+  { pull, loaded }: { pull: PullRequest; loaded: LoadedStack | null },
+) {
+  if (loaded) return stackToMarkdown(loaded);
   const lines = [
-    `## ${position}. ${pr.title} (#${pr.number})`,
+    `# #${pull.number} · ${owner}/${repo}`,
     "",
-    `- Position: ${position} of ${size}${edgeLabel(position, size)}`,
+    "This pull request isn't part of a stack.",
+    "",
+    ...pullToMarkdown(pull),
+  ];
+  return lines.join("\n") + "\n";
+}
+
+/** A pull request's section. `position` is its place in a stack, if any. */
+function pullToMarkdown(pr: PullRequest, position?: { at: number; size: number }) {
+  const comments = pr.comments + pr.review_comments;
+  const lines = position
+    ? [
+        `## ${position.at}. ${pr.title} (#${pr.number})`,
+        "",
+        `- Position: ${position.at} of ${position.size}${edgeLabel(position.at, position.size)}`,
+      ]
+    : [`## ${pr.title} (#${pr.number})`, ""];
+  lines.push(
     `- Status: ${STATUS_LABEL[pullStatus(pr)]}`,
     `- Author: @${pr.user.login}`,
     `- Branch: ${code(pr.head.ref)} → ${code(pr.base.ref)}`,
@@ -44,7 +69,7 @@ function pullToMarkdown(pr: PullRequest, position: number, size: number) {
     `- Comments: ${comments}`,
     `- Conversation: ${pr.html_url}`,
     `- Files changed: ${pr.html_url}/files`,
-  ];
+  );
 
   const body = pr.body?.replace(/\r\n?/g, "\n").trim();
   const description = body && containDescription(body, 3).trim();
