@@ -21,7 +21,7 @@ import {
   getCompareFiles,
   getPull,
   getPullDiff,
-  getPullAuthors,
+  getPullInfo,
   getPullFiles,
   getStacks,
   getReadiness,
@@ -38,7 +38,6 @@ export {
   pullStatus,
   stackFetchedAt,
   stackListToJson,
-  stackStatus,
   stackToJson,
 } from "@/lib/core/stack";
 export { StackPullMissing } from "@/lib/core/types";
@@ -160,18 +159,30 @@ export function loadStacks(
     async () => {
       const { stacks, complete, fetched_at } = await getStacks(owner, repo);
       let kept = stacks.filter((s) => filter.state === "all" || s.open === (filter.state === "open"));
-      if (filter.author) {
-        const login = filter.author.toLowerCase();
-        const authors = await getPullAuthors(
+      // Titles are the bottom pull requests', looked up for every stack
+      // whatever the filter, so all the lists share one cached lookup.
+      const [titleInfo, authorInfo] = await Promise.all([
+        // Titles are extra: without them (no token, say) the list still stands.
+        getPullInfo(
           owner,
           repo,
-          kept.flatMap((s) => s.pull_requests.map((p) => p.number)),
-        );
+          stacks.flatMap((s) => s.pull_requests.slice(0, 1).map((p) => p.number)),
+        ).catch((e) => {
+          if (!(e instanceof GitHubError)) throw e;
+          return new Map<number, null>();
+        }),
+        filter.author &&
+          getPullInfo(owner, repo, kept.flatMap((s) => s.pull_requests.map((p) => p.number))),
+      ]);
+      if (authorInfo) {
+        const login = filter.author?.toLowerCase();
         kept = kept.filter((s) =>
-          s.pull_requests.some((p) => authors.get(p.number)?.toLowerCase() === login),
+          s.pull_requests.some((p) => authorInfo.get(p.number)?.author?.toLowerCase() === login),
         );
       }
-      return { owner, repo, stacks: kept, complete, fetched_at, filter };
+      const titles: Record<number, string> = {};
+      for (const [n, info] of titleInfo) if (info) titles[n] = info.title;
+      return { owner, repo, stacks: kept, complete, fetched_at, filter, titles };
     },
     (list) => ({ tags: [cacheTag.stacks(owner, repo)], fetchedAt: list.fetched_at }),
   );

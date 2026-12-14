@@ -4,7 +4,7 @@ import { cache } from "react";
 import { count } from "@/lib/core/markdown";
 import { GitHubError, type PullRequest } from "@/lib/github";
 import { loadStackFiles, type StackFile } from "@/lib/stack";
-import { LinesChanged, layerId } from "../parts";
+import { LinesChanged, layerId, stackHref as toStackHref } from "../parts";
 
 type Props = PageProps<"/[owner]/[repo]/stacks/[number]/files">;
 
@@ -32,7 +32,7 @@ export default async function StackFilesPage(props: Props) {
   const { owner, repo, number } = await props.params;
   const { loaded, lines, files } = await load(owner, repo, number);
   const { stack, pulls } = loaded;
-  const stackHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stacks/${stack.number}`;
+  const stackHref = toStackHref(owner, repo, stack.number);
 
   return (
     <main className="mx-auto w-full max-w-5xl py-10">

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { MissingTarget } from "@/app/missing-target";
 import { count } from "@/lib/core/markdown";
 import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
-import { GitHubError, type PullRequest, type Stack } from "@/lib/github";
+import { GitHubError, type PullRequest } from "@/lib/github";
 import {
   type Blocker,
   describeBlocker,
@@ -14,11 +14,18 @@ import {
   StackPullMissing,
   stackFetchedAt,
   stackLines,
-  stackStatus,
 } from "@/lib/stack";
 import { CopyButton } from "./copy-button";
 import { Freshness } from "./freshness";
-import { LinesChanged, layerId } from "./parts";
+import {
+  LinesChanged,
+  layerId,
+  MergeProgress,
+  repoHref,
+  StackBadge,
+  stackHref as toStackHref,
+  Title,
+} from "./parts";
 import { ReverseButton, StackList } from "./stack-order";
 
 type Props = PageProps<"/[owner]/[repo]/stacks/[number]">;
@@ -75,7 +82,7 @@ export default async function StackPage(props: Props) {
   // Top of the stack first, so the base branch sits at the bottom. StackList
   // flips it if the reader prefers bottom first.
   const topDown = [...pulls].reverse();
-  const stackHref = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/stacks/${stack.number}`;
+  const stackHref = toStackHref(owner, repo, stack.number);
   const markdownHref = `${stackHref}.md${
     focus ? `?focus=${focus}` : ""
   }`;
@@ -91,12 +98,16 @@ export default async function StackPage(props: Props) {
       <header className="mb-6">
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <div>
-            <a
-              href={`https://github.com/${owner}/${repo}`}
-              className="text-sm text-secondary hover:underline"
-            >
-              {owner}/{repo}
-            </a>
+            <p className="text-sm text-secondary">
+              <a href={`https://github.com/${owner}/${repo}`} className="hover:underline">
+                {owner}/{repo}
+              </a>
+              {" · "}
+              {/* The repo's other stacks. */}
+              <a href={`${repoHref(owner, repo)}/stacks`} className="hover:underline">
+                Stacks
+              </a>
+            </p>
             <h1 className="mt-1 text-2xl font-semibold">Stack #{stack.number}</h1>
           </div>
           {/* For pasting into an LLM or agent. */}
@@ -278,13 +289,6 @@ function Blocked({ blocker }: { blocker: Blocker }) {
   );
 }
 
-function StackBadge({ stack }: { stack: Stack }) {
-  const status = stackStatus(stack);
-  if (status === "open") return <span className="text-green-700 dark:text-green-400">Open</span>;
-  if (status === "merged") return <span className="text-purple-600 dark:text-purple-400">Merged</span>;
-  return <span className="text-secondary">Closed</span>;
-}
-
 /** Colors for the top of the stack's highlight bar and position number. */
 const TOP_GRADIENT = "bg-linear-to-r from-fuchsia-500 via-amber-400 to-sky-500";
 
@@ -405,22 +409,6 @@ function PullCard({
   );
 }
 
-/** One segment per layer, bottom first, filled in as they merge. */
-function MergeProgress({ pulls }: { pulls: PullRequest[] }) {
-  return (
-    <span aria-hidden className="inline-flex translate-y-[-1px] gap-0.5 align-middle">
-      {pulls.map((pr) => (
-        <span
-          key={pr.number}
-          className={`h-1.5 w-3 rounded-full ${
-            pr.merged_at ? "bg-purple-500 dark:bg-purple-400" : "bg-neutral-200 dark:bg-neutral-800"
-          }`}
-        />
-      ))}
-    </span>
-  );
-}
-
 const CHECKS = {
   success: { label: "CI passing", dot: "bg-green-500" },
   failure: { label: "CI failing", dot: "bg-red-500" },
@@ -489,22 +477,6 @@ function Pill({
     <span title={title} className={`rounded-full px-2 py-px text-xs font-medium ${className}`}>
       {children}
     </span>
-  );
-}
-
-/**
- * A pull request title, with short code-like words (?threads=1, a/b.ts) kept
- * on one line: browsers may otherwise break right after a ? or a /.
- */
-function Title({ text }: { text: string }) {
-  return text.split(/(\s+)/).map((word, i) =>
-    /[?=/&]/.test(word) && word.length <= 30 ? (
-      <span key={i} className="whitespace-nowrap">
-        {word}
-      </span>
-    ) : (
-      word
-    ),
   );
 }
 

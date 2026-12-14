@@ -158,6 +158,8 @@ export type StackList = {
   fetched_at?: string;
   /** The filters that were applied. */
   filter: { state: StackState; author?: string };
+  /** Each stack's title: its bottom pull request's. Missing if GitHub didn't say. */
+  titles: Record<number, string>;
 };
 
 export const STACK_STATES = ["open", "closed", "all"] as const;
@@ -167,7 +169,14 @@ export function isStackState(state: string): state is StackState {
   return (STACK_STATES as readonly string[]).includes(state);
 }
 
-export function stackListToJson({ owner, repo, stacks, complete, fetched_at, filter }: StackList) {
+/** A listed stack's title, its bottom pull request's, or null if unknown. */
+export function stackTitle({ titles }: StackList, stack: Stack) {
+  const bottom = stack.pull_requests[0];
+  return (bottom && titles[bottom.number]) ?? null;
+}
+
+export function stackListToJson(list: StackList) {
+  const { owner, repo, stacks, complete, fetched_at, filter } = list;
   return {
     owner,
     repo,
@@ -178,6 +187,7 @@ export function stackListToJson({ owner, repo, stacks, complete, fetched_at, fil
     complete,
     stacks: stacks.map((s) => ({
       number: s.number,
+      title: stackTitle(list, s),
       status: stackStatus(s),
       base: s.base.ref,
       created_at: s.created_at,
