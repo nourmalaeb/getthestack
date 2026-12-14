@@ -1,3 +1,4 @@
+import { Bookmarklet } from "./bookmarklet";
 import { StackForm } from "./stack-form";
 
 export default async function Home(props: PageProps<"/">) {
@@ -16,6 +17,11 @@ export default async function Home(props: PageProps<"/">) {
         error={Boolean(error)}
         autoFocus
       />
+
+      <p className="mt-8 text-sm text-secondary">
+        Or drag <Bookmarklet /> to your bookmarks bar, then click it on any pull request, stack or
+        branch page on GitHub.
+      </p>
     </main>
   );
 }
