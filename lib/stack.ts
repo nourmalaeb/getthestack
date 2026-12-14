@@ -21,6 +21,8 @@ import {
 } from "@/lib/github";
 
 export {
+  describeBlocker,
+  findBlocker,
   type LoadedStack,
   pullLookupToJson,
   pullStatus,

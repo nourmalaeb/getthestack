@@ -4,6 +4,8 @@ import { MissingTarget } from "@/app/missing-target";
 import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
 import { GitHubError, type PullRequest, type Stack } from "@/lib/github";
 import {
+  describeBlocker,
+  findBlocker,
   type LoadedStack,
   loadStack,
   StackPullMissing,
@@ -110,6 +112,7 @@ export default async function StackPage(props: Props) {
           <LinesChanged additions={lines.additions} deletions={lines.deletions} />{" "}
           {lines.exact ? "lines in total" : "lines, summed across pull requests"}
         </p>
+        <Blocking loaded={loaded} />
         {fetchedAt && (
           <div className="mt-2 text-xs text-secondary">
             <Freshness
@@ -235,6 +238,27 @@ async function Missing({
 /** Just wide enough for the largest position, so the digits sit flush left. */
 function numberColumnWidth(size: number) {
   return `${String(size).length}ch`;
+}
+
+/** What's holding the stack up, or that nothing is. */
+function Blocking({ loaded }: { loaded: LoadedStack }) {
+  const { blocker, ready } = findBlocker(loaded);
+  if (blocker) {
+    return (
+      <p className="mt-3 rounded-md bg-amber-100 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <span className="font-medium">Blocked:</span>{" "}
+        <a href={`#${layerId(blocker.position)}`} className="hover:underline">
+          {describeBlocker(blocker)}
+        </a>
+      </p>
+    );
+  }
+  if (!ready) return null;
+  return (
+    <p className="mt-3 rounded-md bg-green-100 px-3 py-2 text-sm text-green-800 dark:bg-green-950 dark:text-green-300">
+      <span className="font-medium">Ready:</span> every open layer can merge.
+    </p>
+  );
 }
 
 function StackBadge({ stack }: { stack: Stack }) {
