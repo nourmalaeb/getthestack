@@ -200,6 +200,14 @@ type GraphQLPull = {
   reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
   commits: { nodes: { commit: { statusCheckRollup: { state: string } | null } }[] };
   baseRef: { compare: { behindBy: number } | null } | null;
+  reviewThreads: {
+    nodes: {
+      isResolved: boolean;
+      path: string;
+      line: number | null;
+      comments: { nodes: { author: { login: string } | null; body: string; url: string }[] };
+    }[];
+  };
 };
 
 const CHECKS: Record<string, Readiness["checks"]> = {
@@ -239,6 +247,14 @@ export async function getReadiness(owner: string, repo: string, pulls: PullReque
       reviewDecision
       commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
       baseRef { compare(headRef: "${sha}") { behindBy } }
+      reviewThreads(first: 100) {
+        nodes {
+          isResolved
+          path
+          line
+          comments(first: 1) { nodes { author { login } body url } }
+        }
+      }
     }`;
   });
   const query = `query($owner: String!, $repo: String!) {
@@ -268,6 +284,11 @@ export async function getReadiness(owner: string, repo: string, pulls: PullReque
       review_decision: pr.reviewDecision ? (REVIEW[pr.reviewDecision] ?? null) : null,
       mergeable: MERGEABLE[pr.mergeable] ?? "unknown",
       needs_rebase: compare ? compare.behindBy > 0 : null,
+      threads: pr.reviewThreads.nodes.flatMap(({ isResolved, path, line, comments }) => {
+        const first = comments.nodes[0];
+        if (isResolved || !first) return [];
+        return [{ path, line, author: first.author?.login ?? null, body: first.body, url: first.url }];
+      }),
       fetched_at: fetchedAt,
     });
   }

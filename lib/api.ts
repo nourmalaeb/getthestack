@@ -86,24 +86,30 @@ function list(params: URLSearchParams, name: string) {
     .filter(Boolean);
 }
 
+/** A yes/no parameter: ?name=1 (or bare ?name, or true), or 0 or false. */
+function flag(params: URLSearchParams, name: string) {
+  const value = params.get(name);
+  if (value === null || value === "0" || value === "false") return false;
+  if (value === "" || value === "1" || value === "true") return true;
+  throw new InvalidOption(name, `${name} must be 1 or 0`);
+}
+
 /**
- * The data routes' query parameters: ?focus=, ?bodies= and ?fields= (JSON
- * only). Throws InvalidOption for a bad one.
+ * The data routes' query parameters: ?focus=, ?bodies=, ?threads= and
+ * ?fields= (JSON only). Throws InvalidOption for a bad one.
  */
 function stackOptions(params: URLSearchParams): StackOptions {
   return {
     focus: positiveInteger(params, "focus"),
     bodies: bodies(params),
     fields: list(params, "fields"),
+    threads: flag(params, "threads"),
   };
 }
 
 /** ?fresh=1: skip the cache, if the data is old enough (see lib/stack.ts). */
 function freshness(params: URLSearchParams) {
-  const value = params.get("fresh");
-  if (value === null || value === "0" || value === "false") return { fresh: false };
-  if (value === "" || value === "1" || value === "true") return { fresh: true };
-  throw new InvalidOption("fresh", "fresh must be 1 or 0");
+  return { fresh: flag(params, "fresh") };
 }
 
 /** A strong ETag: the body's SHA-256, so identical bodies match. */

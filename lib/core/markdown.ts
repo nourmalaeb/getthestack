@@ -8,9 +8,10 @@ import {
   pullStatus,
   type StackOptions,
   stackFetchedAt,
+  trimThread,
 } from "./stack";
 import { type Bodies, containDescription, selectDescription } from "./description";
-import type { PullRequest } from "./types";
+import type { PullRequest, ReviewThread } from "./types";
 
 const STATUS_LABEL = {
   merged: "Merged",
@@ -48,6 +49,7 @@ export function stackToMarkdown(loaded: LoadedStack, options: StackOptions = {})
         position: { at: i + 1, size: pulls.length },
         focused: pr.number === focus?.number,
         bodies: options.bodies,
+        threads: options.threads,
       }),
     );
   });
@@ -104,7 +106,7 @@ export function pullLookupToMarkdown(
     "This pull request isn't part of a stack.",
     "",
     ...asOf(pullFetchedAt(pull)),
-    ...pullToMarkdown(pull, { bodies: options.bodies }),
+    ...pullToMarkdown(pull, { bodies: options.bodies, threads: options.threads }),
   ];
   return lines.join("\n") + "\n";
 }
@@ -116,12 +118,15 @@ function pullToMarkdown(
     position,
     focused = false,
     bodies = "full",
+    threads = false,
   }: {
     /** Its place in a stack, if it's in one. */
     position?: { at: number; size: number };
     /** It's the one the reader is looking at. */
     focused?: boolean;
     bodies?: Bodies;
+    /** List its unresolved review threads, not just count them. */
+    threads?: boolean;
   },
 ) {
   const comments = pr.comments + pr.review_comments;
@@ -149,6 +154,10 @@ function pullToMarkdown(
   if (description) {
     lines.push("", "### Description", "", description);
     if (selected.trimmed) lines.push("", `_First paragraph only. Full description: ${pr.html_url}_`);
+  }
+  const open = pr.readiness?.threads ?? [];
+  if (threads && open.length) {
+    lines.push("", "### Open review threads", "", ...open.map(threadLine));
   }
   return lines;
 }
@@ -181,12 +190,21 @@ function readinessLines(pr: PullRequest) {
     `- CI: ${CHECKS_LABEL[state.checks]}`,
     `- Review: ${state.review_decision ? REVIEW_LABEL[state.review_decision] : "not required"}`,
     `- Conflicts: ${MERGEABLE_LABEL[state.mergeable]}`,
+    `- Open review threads: ${state.threads.length}`,
   ];
   if (state.needs_rebase !== null) {
     const rebase = state.needs_rebase ? `${code(pr.base.ref)} has commits this branch doesn't` : "no";
     lines.push(`- Needs a rebase: ${rebase}`);
   }
   return lines;
+}
+
+/** E.g. "- `lib/a.ts:12`, @bob: Rename this? https://…" */
+function threadLine({ path, line, author, body, url }: ReviewThread) {
+  const where = line === null ? `${code(path)} (outdated)` : code(`${path}:${line}`);
+  const who = author ? `@${author}` : "a deleted user";
+  const text = trimThread(body).replace(/\s+/g, " ");
+  return `- ${where}, ${who}: ${text} ${url}`;
 }
 
 function edgeLabel(position: number, size: number) {
