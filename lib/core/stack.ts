@@ -5,6 +5,7 @@ import {
   NoBranchPull,
   type PullRequest,
   type Readiness,
+  type ReviewThread,
   type Stack,
   type StackSource,
   StackPullMissing,
@@ -146,6 +147,8 @@ export type StackOptions = {
   bodies?: Bodies;
   /** JSON only: the fields to keep for each pull request. Defaults to all. */
   fields?: string[];
+  /** List each open pull request's unresolved review threads. */
+  threads?: boolean;
 };
 
 export type Focus = {
@@ -186,7 +189,7 @@ function canonicalRepo(pr: PullRequest | undefined, owner: string, repo: string)
   return { owner: o, repo: r };
 }
 
-function pullToJson(pr: PullRequest, bodies: Bodies = "full") {
+function pullToJson(pr: PullRequest, { bodies = "full", threads }: StackOptions = {}) {
   const state = pr.readiness;
   return {
     number: pr.number,
@@ -202,6 +205,9 @@ function pullToJson(pr: PullRequest, bodies: Bodies = "full") {
     review_decision: state?.review_decision ?? null,
     mergeable: state?.mergeable ?? null,
     needs_rebase: state?.needs_rebase ?? null,
+    open_threads: state ? state.threads.length : null,
+    // Only with ?threads=1: they can be long.
+    ...(threads ? { threads: state?.threads.map(threadToJson) ?? null } : {}),
     additions: pr.additions,
     deletions: pr.deletions,
     changed_files: pr.changed_files,
@@ -211,6 +217,18 @@ function pullToJson(pr: PullRequest, bodies: Bodies = "full") {
     body: selectDescription(pr.body, bodies)?.text ?? null,
   };
 }
+
+function threadToJson(thread: ReviewThread) {
+  return { ...thread, body: trimThread(thread.body) };
+}
+
+/** A thread's first comment, cut down to what says what it's about. */
+export function trimThread(body: string) {
+  const text = body.replace(/\r\n?/g, "\n").trim();
+  return text.length <= THREAD_CHARS ? text : `${text.slice(0, THREAD_CHARS).trimEnd()}…`;
+}
+
+const THREAD_CHARS = 500;
 
 /** The fields each pull request has in the JSON, for ?fields= to choose from. */
 export const PULL_FIELDS = [
@@ -227,6 +245,8 @@ export const PULL_FIELDS = [
   "review_decision",
   "mergeable",
   "needs_rebase",
+  "open_threads",
+  "threads",
   "additions",
   "deletions",
   "changed_files",
@@ -266,7 +286,7 @@ export function stackToJson(loaded: LoadedStack, options: StackOptions = {}) {
     focus: focus && { number: focus.number, position: focus.position },
     // Bottom of the stack (merges first) to top.
     pull_requests: pulls.map((pr, i) =>
-      pick({ position: i + 1, ...pullToJson(pr, options.bodies) }, options.fields),
+      pick({ position: i + 1, ...pullToJson(pr, options) }, options.fields),
     ),
   };
 }
@@ -290,6 +310,6 @@ export function pullLookupToJson(
     ...canonicalRepo(pull, owner, repo),
     fetched_at: pullFetchedAt(pull) ?? null,
     // No position: it isn't in a stack.
-    pull_request: pick(pullToJson(pull, options.bodies), options.fields),
+    pull_request: pick(pullToJson(pull, options), options.fields),
   };
 }

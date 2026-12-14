@@ -66,6 +66,18 @@ export type Stack = {
   fetched_at?: string;
 };
 
+/** An unresolved review thread: the work left on a pull request. */
+export type ReviewThread = {
+  path: string;
+  /** Null when the code it was on has changed since (an outdated thread). */
+  line: number | null;
+  /** Who started it. Null for a deleted account. */
+  author: string | null;
+  /** Its first comment, as Markdown. */
+  body: string;
+  url: string;
+};
+
 /** What decides whether an open pull request can merge. */
 export type Readiness = {
   /** The CI rollup on the head commit; "none" when nothing reports. */
@@ -76,6 +88,8 @@ export type Readiness = {
   mergeable: "mergeable" | "conflicting" | "unknown";
   /** The base branch has commits the head doesn't; null if the base is gone. */
   needs_rebase: boolean | null;
+  /** Unresolved review threads, oldest first (of the first 100). */
+  threads: ReviewThread[];
   /** When the source got this from GitHub (ISO 8601). */
   fetched_at?: string;
 };
