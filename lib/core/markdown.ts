@@ -12,6 +12,7 @@ import {
   stackFetchedAt,
   type StackList,
   stackStatus,
+  stackTitle,
   trimThread,
 } from "./stack";
 import { type Bodies, containDescription, selectDescription } from "./description";
@@ -102,7 +103,8 @@ function focusLine({ number, position, below, above }: Focus, size: number, base
 }
 
 /** A repo's stacks, newest first: one line each, with its layers. */
-export function stackListToMarkdown({ owner, repo, stacks, complete, fetched_at, filter }: StackList) {
+export function stackListToMarkdown(list: StackList) {
+  const { owner, repo, stacks, complete, fetched_at, filter } = list;
   const which = [
     filter.state === "all" ? "All" : STATUS_LABEL[filter.state],
     "stacks",
@@ -120,11 +122,11 @@ export function stackListToMarkdown({ owner, repo, stacks, complete, fetched_at,
   ];
   if (!stacks.length) return lines.join("\n") + "\n";
   lines.push(
-    "| Stack | Status | Base | Pull requests, bottom to top |",
-    "| --- | --- | --- | --- |",
+    "| Stack | Title | Status | Base | Pull requests, bottom to top |",
+    "| --- | --- | --- | --- | --- |",
     ...stacks.map(
       (s) =>
-        `| #${s.number} | ${STATUS_LABEL[stackStatus(s)]} | ${cell(code(s.base.ref))} | ${s.pull_requests
+        `| #${s.number} | ${cell(stackTitle(list, s) ?? "")} | ${STATUS_LABEL[stackStatus(s)]} | ${cell(code(s.base.ref))} | ${s.pull_requests
           .map((p) => `#${p.number} (${STATUS_LABEL[pullStatus(p)].toLowerCase()})`)
           .join(" → ")} |`,
     ),

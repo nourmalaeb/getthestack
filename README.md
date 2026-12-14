@@ -16,7 +16,7 @@ this renders a public one.
 | `/{owner}/{repo}/branch/{name}` | The same, for the PR from that branch. `/tree/{name}` redirects here, mirroring github.com |
 | `/{owner}/{repo}/stacks/{n}/files` | The whole stack's diff, each file labelled with the layers that changed it |
 | `/{owner}/{repo}/stacks/{n}.diff`, `/stacks/{n}/{position}.diff`, `/pull/{n}.diff` | Plain-text diffs: the whole stack, one layer, or one PR |
-| `/{owner}/{repo}/stacks.json`, `.md` | The repo's stacks, newest first, with `?state=` and `?author=` |
+| `/{owner}/{repo}/stacks` | The repo's stacks, newest first, open ones by default. `.json` and `.md` give them as data, all by default, with `?state=` and `?author=` |
 | `/go?q=…` | Accepts a pasted PR/stack/branch URL or `owner/repo#123` |
 | `/llms.txt` | Describes these URLs, their parameters, the JSON schema and errors, for LLMs and agents |
 

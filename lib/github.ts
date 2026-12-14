@@ -206,11 +206,13 @@ export async function getStacks(owner: string, repo: string) {
   };
 }
 
+type PullInfoNode = { title: string; author: { login: string } | null };
+
 /**
- * Who opened each of these pull requests, by number: GraphQL, 100 to a
- * request, all at once. Null for a deleted account.
+ * The title and author of each of these pull requests, by number: GraphQL,
+ * 100 to a request, all at once. Author is null for a deleted account.
  */
-export async function getPullAuthors(owner: string, repo: string, numbers: number[]) {
+export async function getPullInfo(owner: string, repo: string, numbers: number[]) {
   assertRepo(owner, repo);
   // In order, so a new pull request changes only the last request and the
   // rest stay cached.
@@ -222,9 +224,9 @@ export async function getPullAuthors(owner: string, repo: string, numbers: numbe
     chunks.map(async (chunk) => {
       // Numbers come from GitHub, but they're written into the query.
       if (!chunk.every(Number.isInteger)) throw new GitHubError(502, "Unexpected pull request");
-      const fields = chunk.map((n) => `p${n}: pullRequest(number: ${n}) { author { login } }`);
+      const fields = chunk.map((n) => `p${n}: pullRequest(number: ${n}) { title author { login } }`);
       const { data: res } = await ghFetched<{
-        data?: { repository: Record<string, { author: { login: string } | null } | null> | null };
+        data?: { repository: Record<string, PullInfoNode | null> | null };
         errors?: { message: string }[];
       }>("/graphql", {
         body: {
@@ -239,7 +241,10 @@ export async function getPullAuthors(owner: string, repo: string, numbers: numbe
       if (!repository) {
         throw new GitHubError(502, res.errors?.[0]?.message ?? "GitHub GraphQL failed");
       }
-      return chunk.map((n) => [n, repository[`p${n}`]?.author?.login ?? null] as const);
+      return chunk.map((n) => {
+        const pr = repository[`p${n}`];
+        return [n, { title: pr?.title ?? null, author: pr?.author?.login ?? null }] as const;
+      });
     }),
   );
   return new Map(results.flat());
