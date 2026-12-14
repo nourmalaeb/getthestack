@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
-import { errorResponse, loadStack, stackToJson } from "@/lib/stack";
+import { errorResponse } from "@/lib/api";
+import { loadStack, stackToJson } from "@/lib/stack";
 
 // Served at /{owner}/{repo}/stacks/{n}.json (see rewrites in next.config.ts).
 export async function GET(

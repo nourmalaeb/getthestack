@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { stackToMarkdown } from "@/lib/core/markdown";
-import { errorResponse, loadStack } from "@/lib/stack";
+import { errorResponse } from "@/lib/api";
+import { loadStack } from "@/lib/stack";
 
 // Served at /{owner}/{repo}/stacks/{n}.md, and at the stack URL itself when
 // the request prefers text/markdown (see rewrites in next.config.ts).
