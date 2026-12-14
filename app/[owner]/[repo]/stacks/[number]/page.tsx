@@ -273,7 +273,7 @@ function Blocked({ blocker }: { blocker: Blocker }) {
 }
 
 function StackBadge({ stack, pulls }: { stack: Stack; pulls: PullRequest[] }) {
-  if (stack.open) return <span className="text-green-600 dark:text-green-400">Open</span>;
+  if (stack.open) return <span className="text-green-700 dark:text-green-400">Open</span>;
   // GitHub closes a stack once its last layer merges; that's a finished one.
   return pulls.every((p) => p.merged_at) ? (
     <span className="text-purple-600 dark:text-purple-400">Merged</span>
@@ -493,7 +493,7 @@ function LinesChanged({ additions, deletions }: { additions: number; deletions: 
     <span className="font-mono whitespace-nowrap">
       {/* Like GitHub, a side with nothing in it is left out. */}
       {(additions > 0 || deletions === 0) && (
-        <span className="text-green-600 dark:text-green-400">
+        <span className="text-green-700 dark:text-green-400">
           +{additions.toLocaleString("en-US")}
         </span>
       )}
