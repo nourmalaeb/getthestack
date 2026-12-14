@@ -8,6 +8,7 @@ import {
   findBlocker,
   type LoadedStack,
   loadStack,
+  needsRebase,
   StackPullMissing,
   stackFetchedAt,
   stackLines,
@@ -403,58 +404,53 @@ function MergeProgress({ pulls }: { pulls: PullRequest[] }) {
 }
 
 const CHECKS = {
-  success: ["CI passing", "bg-green-500"],
-  failure: ["CI failing", "bg-red-500"],
-  pending: ["CI running", "bg-amber-400"],
-  none: ["No CI", "bg-neutral-300 dark:bg-neutral-700"],
+  success: { label: "CI passing", dot: "bg-green-500" },
+  failure: { label: "CI failing", dot: "bg-red-500" },
+  pending: { label: "CI running", dot: "bg-amber-400" },
+  none: { label: "No CI", dot: "bg-neutral-300 dark:bg-neutral-700" },
 } as const;
 
 const REVIEW = {
-  approved: ["Approved", "text-green-700 dark:text-green-400"],
-  changes_requested: ["Changes requested", "text-red-700 dark:text-red-400"],
-  review_required: ["Review required", "text-amber-700 dark:text-amber-400"],
+  approved: { label: "Approved", color: "text-green-700 dark:text-green-400" },
+  changes_requested: { label: "Changes requested", color: "text-red-700 dark:text-red-400" },
+  review_required: { label: "Review required", color: "text-amber-700 dark:text-amber-400" },
 } as const;
 
 /** CI, review and merge state for an open layer, when GitHub gave it. */
 function ReadinessRow({ pr, position }: { pr: PullRequest; position: number }) {
-  const ready = pr.readiness;
-  if (pr.state !== "open" || !ready) return null;
-  const [checks, dot] = CHECKS[ready.checks];
-  const review = ready.review_decision && REVIEW[ready.review_decision];
-  const threads = ready.threads.length;
+  const state = pr.readiness;
+  if (pr.state !== "open" || !state) return null;
+  const checks = CHECKS[state.checks];
+  const review = state.review_decision && REVIEW[state.review_decision];
+  const threads = state.threads.length;
+  const blocks = needsRebase(pr, position);
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-secondary">
       <span className="flex items-center gap-1.5">
-        <span aria-hidden className={`size-2 rounded-full ${dot}`} />
-        {checks}
+        <span aria-hidden className={`size-2 rounded-full ${checks.dot}`} />
+        {checks.label}
       </span>
-      {review && <span className={review[1]}>{review[0]}</span>}
+      {review && <span className={review.color}>{review.label}</span>}
       {threads > 0 && (
         <a href={`${pr.html_url}/files`} className="hover:text-foreground hover:underline">
           {threads} open {threads === 1 ? "thread" : "threads"}
         </a>
       )}
-      {ready.mergeable === "conflicting" && (
+      {state.mergeable === "conflicting" && (
         <Pill className="bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">Conflicts</Pill>
       )}
-      {ready.needs_rebase &&
-        // At the bottom that's just being behind the base branch, which
-        // doesn't stop a merge; higher up it's out of step with the stack.
-        (position > 1 ? (
-          <Pill
-            className="bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
-            title={`${pr.base.ref} has commits this branch doesn't`}
-          >
-            Needs rebase
-          </Pill>
-        ) : (
-          <Pill
-            className="bg-neutral-100 text-secondary dark:bg-neutral-800"
-            title={`${pr.base.ref} has commits this branch doesn't`}
-          >
-            Behind {pr.base.ref}
-          </Pill>
-        ))}
+      {state.needs_rebase && (
+        <Pill
+          className={
+            blocks
+              ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+              : "bg-neutral-100 text-secondary dark:bg-neutral-800"
+          }
+          title={`${pr.base.ref} has commits this branch doesn't`}
+        >
+          {blocks ? "Needs rebase" : `Behind ${pr.base.ref}`}
+        </Pill>
+      )}
     </div>
   );
 }
