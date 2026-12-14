@@ -143,6 +143,11 @@ function firstParagraph(markdown: string) {
     }
     // A heading before any text says what follows, not what the PR does.
     if (!out.length && /^ {0,3}#{1,6}(\s|$)/.test(line)) continue;
+    // So is plain text underlined with === or ---: a setext heading.
+    if (SETEXT_UNDERLINE.test(line) && out.length && !out.some((l) => NOT_PARAGRAPH.test(l))) {
+      out.length = 0;
+      continue;
+    }
 
     const open = line.match(FENCE);
     if (open) fence = open[1];
