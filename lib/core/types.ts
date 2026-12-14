@@ -22,7 +22,6 @@ export class StackPullMissing extends GitHubError {
   }
 }
 
-/** A request option (e.g. a query parameter) that can't be used. */
 /**
  * No pull request from a branch. Unlike other 404s it can come from cached
  * data (an empty list), so it says when that was fetched.
@@ -36,6 +35,7 @@ export class NoBranchPull extends GitHubError {
   }
 }
 
+/** A request option (e.g. a query parameter) that can't be used. */
 export class InvalidOption extends Error {
   constructor(
     /** The option's name, e.g. "focus". */
