@@ -1,0 +1,9 @@
+{
+  "name": "getthestack",
+  "version": "0.1.0",
+  "description": "A GitHub stack of pull requests as Markdown or JSON, through your gh login",
+  "type": "module",
+  "bin": { "getthestack": "dist/getthestack.mjs" },
+  "files": ["dist"],
+  "engines": { "node": ">=20" }
+}
