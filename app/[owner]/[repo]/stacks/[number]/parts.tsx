@@ -36,14 +36,15 @@ const SEGMENT = {
   merged: "bg-purple-500 dark:bg-purple-400",
   open: "bg-green-500 dark:bg-green-400",
   draft: "bg-neutral-200 dark:bg-neutral-800",
-  closed: "bg-red-500 dark:bg-red-400",
+  closed: "border border-red-500 dark:border-red-400",
 };
 
 /**
  * One segment per layer, bottom first, filled in as they merge. 13px a layer
  * up to 8rem, then the segments narrow to share it, but no narrower than 4px:
  * past that the bar grows, and wraps if it's wider than the line. Merged
- * layers are purple, open ones green, closed ones red and drafts grey.
+ * layers are purple and open ones green, closed ones a red outline (they
+ * never landed) and drafts grey.
  */
 export function MergeProgress({
   pulls,
