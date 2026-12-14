@@ -13,12 +13,7 @@ export type Target = { owner: string; repo: string } & (
  * and the same paths on this site's host (or any host).
  */
 export function parseTargetParts(input: string): Target | null {
-  const s = input
-    .trim()
-    .replace(/^https?:\/\//, "")
-    // github.com, this site, or any other host: owners never have a dot in
-    // them, so a first segment with one is a host.
-    .replace(/^[^/]*\.[^/]*\//, "");
+  const s = withoutHost(input);
 
   const path = s.match(/^([\w.-]+)\/([\w.-]+)\/(pull|stacks?)\/(\d+)/);
   if (path) {
@@ -42,6 +37,29 @@ export function parseTargetParts(input: string): Target | null {
   return null;
 }
 
+/** The input without its scheme and host, if it has them. */
+function withoutHost(input: string) {
+  return (
+    input
+      .trim()
+      .replace(/^https?:\/\//, "")
+      // github.com, this site, or any other host: owners never have a dot in
+      // them, so a first segment with one is a host.
+      .replace(/^[^/]*\.[^/]*\//, "")
+  );
+}
+
+/**
+ * A repository, for its list of stacks: o/r, its GitHub URL (also .git, or
+ * its pull requests page), or the list's own URL on this site.
+ */
+export function parseRepo(input: string) {
+  const repo = withoutHost(input).match(
+    /^([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/(?:pulls|stacks)?)?\/?(?:[?#].*)?$/,
+  );
+  return repo && { owner: repo[1], repo: repo[2] };
+}
+
 /** A target's path on this site. */
 export function targetPath(target: Target) {
   const { owner, repo } = target;
@@ -49,8 +67,13 @@ export function targetPath(target: Target) {
   return `/${owner}/${repo}/${target.kind === "pull" ? "pull" : "stacks"}/${target.number}`;
 }
 
-/** Whatever the user pasted, as a path on this site, or null if it isn't one. */
+/**
+ * Whatever the user pasted, as a path on this site, or null if it isn't one:
+ * a pull request, stack or branch, or else a repository's list of stacks.
+ */
 export function parseTarget(input: string) {
   const target = parseTargetParts(input);
-  return target && targetPath(target);
+  if (target) return targetPath(target);
+  const repo = parseRepo(input);
+  return repo && `/${repo.owner}/${repo.repo}/stacks`;
 }

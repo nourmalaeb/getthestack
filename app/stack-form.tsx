@@ -29,7 +29,8 @@ export function StackForm({
       </form>
       {error && (
         <p className="mt-2 text-sm text-red-600 dark:text-red-400">
-          Couldn&apos;t read that. Try a PR URL, a stack URL, or <code>owner/repo#123</code>.
+          Couldn&apos;t read that. Try a PR URL, a stack URL, <code>owner/repo#123</code>, or{" "}
+          <code>owner/repo</code> for all its stacks.
         </p>
       )}
     </>
