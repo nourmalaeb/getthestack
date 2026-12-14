@@ -1,5 +1,5 @@
 import type { PullRequest, Stack } from "@/lib/core/types";
-import { stackStatus } from "@/lib/stack";
+import { pullStatus, stackStatus } from "@/lib/core/stack";
 
 /** Pieces shared by the stack page, its files page and the stack list. */
 
@@ -32,12 +32,24 @@ export function StackBadge({ stack }: { stack: Stack }) {
   return <span className="text-secondary">Closed</span>;
 }
 
+const SEGMENT = {
+  merged: "bg-purple-500 dark:bg-purple-400",
+  open: "bg-green-500 dark:bg-green-400",
+  draft: "bg-neutral-200 dark:bg-neutral-800",
+  closed: "bg-neutral-200 dark:bg-neutral-800",
+};
+
 /**
  * One segment per layer, bottom first, filled in as they merge. 13px a layer
  * up to 8rem, then the segments narrow to share it, but no narrower than 4px:
- * past that the bar grows, and wraps if it's wider than the line.
+ * past that the bar grows, and wraps if it's wider than the line. Merged
+ * layers are purple and open ones green; drafts and closed ones stay grey.
  */
-export function MergeProgress({ pulls }: { pulls: Pick<PullRequest, "number" | "merged_at">[] }) {
+export function MergeProgress({
+  pulls,
+}: {
+  pulls: Pick<PullRequest, "number" | "merged_at" | "state" | "draft">[];
+}) {
   return (
     <span
       aria-hidden
@@ -47,9 +59,7 @@ export function MergeProgress({ pulls }: { pulls: Pick<PullRequest, "number" | "
       {pulls.map((pr) => (
         <span
           key={pr.number}
-          className={`h-1.5 min-w-1 flex-1 rounded-full ${
-            pr.merged_at ? "bg-purple-500 dark:bg-purple-400" : "bg-neutral-200 dark:bg-neutral-800"
-          }`}
+          className={`h-1.5 min-w-1 flex-1 rounded-full ${SEGMENT[pullStatus(pr)]}`}
         />
       ))}
     </span>
