@@ -156,8 +156,8 @@ export type Blocker = { number: number; position: number; base: string; reasons:
 /**
  * What's holding up the stack: the lowest unmerged layer that can't merge,
  * or null if none can be seen to. `ready` is set when every open layer is
- * known to be able to merge; without readiness from GitHub it's left unset
- * rather than guessed.
+ * known to be able to merge; while GitHub hasn't said, or is still working
+ * it out, it's left unset rather than guessed.
  */
 export function findBlocker({ pulls }: LoadedStack): { blocker: Blocker | null; ready: boolean } {
   let ready = true;
@@ -167,9 +167,16 @@ export function findBlocker({ pulls }: LoadedStack): { blocker: Blocker | null; 
     if (reasons.length) {
       return { blocker: { number: pr.number, position: i + 1, base: pr.base.ref, reasons }, ready: false };
     }
-    if (!pr.readiness) ready = false;
+    if (!settled(pr, i + 1)) ready = false;
   }
   return { blocker: null, ready: ready && pulls.some((p) => !p.merged_at) };
+}
+
+/** Whether GitHub has said all it needs to for a layer to count as ready. */
+function settled({ readiness: state }: PullRequest, position: number) {
+  if (!state || state.mergeable === "unknown") return false;
+  // Above the bottom, being behind the layer below blocks, so it must be known.
+  return position === 1 || state.needs_rebase !== null;
 }
 
 function blockReasons(pr: PullRequest, position: number): BlockReason[] {
