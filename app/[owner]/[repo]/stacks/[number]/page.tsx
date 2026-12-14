@@ -2,6 +2,12 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import { MissingTarget } from "@/app/missing-target";
 import { count } from "@/lib/core/markdown";
+import { trimThread } from "@/lib/core/stack";
+import type {
+  Deployment,
+  Readiness as ReadinessState,
+  ReviewThread,
+} from "@/lib/core/types";
 import { diagnose, findPull, uncheckedAfter } from "@/lib/diagnose";
 import { GitHubError, type PullRequest } from "@/lib/github";
 import {
@@ -15,6 +21,7 @@ import {
   stackFetchedAt,
   stackLines,
 } from "@/lib/stack";
+import { type CardTab, CardTabs } from "./card-tabs";
 import { CopyButton } from "./copy-button";
 import { Freshness } from "./freshness";
 import {
@@ -391,21 +398,206 @@ function PullCard({
           <Readiness pr={pr} position={position} />
         </div>
 
-        {pr.body_html?.trim() && (
-          <details className="group mt-3">
-            <summary className="cursor-pointer list-none text-sm text-secondary select-none hover:text-foreground [&::-webkit-details-marker]:hidden">
-              <span className="inline-block transition-transform group-open:rotate-90">›</span>{" "}
-              Description
-            </summary>
-            <div
-              className="prose prose-sm prose-neutral dark:prose-invert mt-3 max-w-none border-l-2 border-neutral-200 pl-4 dark:border-neutral-800 [&_.task-list-item]:list-none [&_.task-list-item-checkbox]:mr-1.5"
-              // Already sanitized by GitHub's markdown renderer.
-              dangerouslySetInnerHTML={{ __html: pr.body_html }}
-            />
-          </details>
-        )}
+        <PullTabs pr={pr} />
       </div>
     </div>
+  );
+}
+
+/** The card's tabs, each only when it has something to show. */
+function PullTabs({ pr }: { pr: PullRequest }) {
+  const state = pr.readiness;
+  const tabs: CardTab[] = [];
+  if (pr.body_html?.trim()) {
+    tabs.push({
+      id: "description",
+      label: "Description",
+      panel: (
+        <div
+          className="prose prose-sm prose-neutral dark:prose-invert max-w-none [&_.task-list-item]:list-none [&_.task-list-item-checkbox]:mr-1.5"
+          // Already sanitized by GitHub's markdown renderer.
+          dangerouslySetInnerHTML={{ __html: pr.body_html }}
+        />
+      ),
+    });
+  }
+  if (state?.deployments.length) {
+    tabs.push({
+      id: "previews",
+      label: <TabLabel text="Previews" count={state.deployments.length} />,
+      panel: <Deployments deployments={state.deployments} />,
+    });
+  }
+  if (state?.checks_total) {
+    const failing = state.check_runs.filter((c) => c.result === "failure").length;
+    tabs.push({
+      id: "checks",
+      label: (
+        <TabLabel
+          text="Checks"
+          count={state.checks_total}
+          note={failing > 0 && <span className="text-red-700 dark:text-red-400">{failing} failing</span>}
+        />
+      ),
+      panel: <Checks pr={pr} state={state} />,
+    });
+  }
+  if (state?.threads.length) {
+    tabs.push({
+      id: "threads",
+      label: <TabLabel text="Threads" count={state.threads.length} />,
+      panel: <Threads threads={state.threads} />,
+    });
+  }
+  return tabs.length > 0 && <CardTabs tabs={tabs} />;
+}
+
+function TabLabel({ text, count, note }: { text: string; count: number; note?: React.ReactNode }) {
+  return (
+    <>
+      {text}
+      <span className="text-xs tabular-nums text-secondary">{count}</span>
+      {note && <span className="text-xs">{note}</span>}
+    </>
+  );
+}
+
+const DEPLOYMENT_STATE = {
+  success: null,
+  failure: { label: "Failed", color: "text-red-700 dark:text-red-400" },
+  pending: { label: "Deploying", color: "text-amber-700 dark:text-amber-400" },
+  inactive: { label: "Inactive", color: "text-secondary" },
+} as const;
+
+function Deployments({ deployments }: { deployments: Deployment[] }) {
+  return (
+    <ul className="space-y-1.5 text-sm">
+      {deployments.map((d) => {
+        const state = DEPLOYMENT_STATE[d.state];
+        return (
+          <li key={d.environment} className="flex flex-wrap items-baseline gap-x-2">
+            <span className="font-medium">{d.environment}</span>
+            {d.url ? (
+              <a href={d.url} className="font-mono text-xs break-all hover:underline">
+                {d.url.replace(/^https?:\/\//, "")}
+              </a>
+            ) : (
+              <span className="text-secondary">No URL</span>
+            )}
+            {state && <span className={`text-xs ${state.color}`}>{state.label}</span>}
+            {/* The url is the branch's (Vercel), which moves with each push. */}
+            {d.deployment_url && d.deployment_url !== d.url && (
+              <a
+                href={d.deployment_url}
+                className="text-xs text-secondary hover:text-foreground hover:underline"
+              >
+                This commit
+              </a>
+            )}
+            {/* Vercel's log URL is the deployment's own. */}
+            {d.log_url && d.log_url !== d.url && d.log_url !== d.deployment_url && (
+              <a href={d.log_url} className="text-xs text-secondary hover:text-foreground hover:underline">
+                Log
+              </a>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const CHECK_RESULT = {
+  failure: { label: "Failed", dot: "bg-red-500" },
+  pending: { label: "Running", dot: "bg-amber-400" },
+  cancelled: { label: "Cancelled", dot: "bg-neutral-400 dark:bg-neutral-500" },
+  success: { label: "Passed", dot: "bg-green-500" },
+  neutral: { label: "Neutral", dot: "bg-neutral-300 dark:bg-neutral-700" },
+  skipped: { label: "Skipped", dot: "bg-neutral-300 dark:bg-neutral-700" },
+} as const;
+
+/** Each check, failing first. Long lists scroll rather than stretch the card. */
+function Checks({ pr, state }: { pr: PullRequest; state: ReadinessState }) {
+  const unlisted = state.checks_total - state.check_runs.length;
+  // GitHub can't be asked for the failing ones first, only the first 100.
+  const failingUnlisted =
+    state.checks === "failure" && !state.check_runs.some((c) => c.result === "failure");
+  return (
+    <>
+      {failingUnlisted && (
+        <p className="mb-2 text-sm text-red-700 dark:text-red-400">
+          CI is failing, but not in the first {state.check_runs.length} checks.
+        </p>
+      )}
+      <ul className="max-h-72 space-y-1 overflow-y-auto text-sm">
+        {state.check_runs.map((check, i) => {
+          const result = CHECK_RESULT[check.result];
+          return (
+            // Names can repeat (the same job in two workflows).
+            <li key={i} className="flex items-center gap-2">
+              <span aria-hidden className={`size-2 shrink-0 rounded-full ${result.dot}`} />
+              <span className="sr-only">{result.label}:</span>
+              {check.url ? (
+                <a href={check.url} className="min-w-0 truncate hover:underline" title={check.name}>
+                  {check.name}
+                </a>
+              ) : (
+                <span className="min-w-0 truncate" title={check.name}>
+                  {check.name}
+                </span>
+              )}
+              {check.result !== "success" && (
+                <span aria-hidden className="shrink-0 text-xs text-secondary">
+                  {result.label}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <a
+        href={`${pr.html_url}/checks`}
+        className="mt-2 inline-block text-xs text-secondary hover:text-foreground hover:underline"
+      >
+        {unlisted > 0 ? `${unlisted} more on GitHub` : "All checks on GitHub"}
+      </a>
+    </>
+  );
+}
+
+/** A thread's first comment as plain text: code blocks and headings marked up. */
+function threadPreview(body: string) {
+  return (
+    trimThread(body)
+      // trimThread can cut a block short, so it may have no closing fence.
+      .replace(/```suggestion[^\n]*\n[\s\S]*?(?:```|$)/g, "[Suggested change]")
+      .replace(/```[^\n]*\n[\s\S]*?(?:```|$)/g, "[Code]")
+      .replace(/^#+\s*/gm, "")
+      .trim()
+  );
+}
+
+function Threads({ threads }: { threads: ReviewThread[] }) {
+  return (
+    <ul className="space-y-3 text-sm">
+      {threads.map((t) => (
+        <li key={t.url}>
+          <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-secondary">
+            <code className="font-mono break-all">
+              {t.line === null ? t.path : `${t.path}:${t.line}`}
+            </code>
+            {t.line === null && <span>outdated</span>}
+            <span>{t.author ? `@${t.author}` : "deleted user"}</span>
+            <a href={t.url} className="hover:text-foreground hover:underline">
+              View
+            </a>
+          </p>
+          <p className="mt-0.5 line-clamp-3 whitespace-pre-line wrap-anywhere">
+            {threadPreview(t.body)}
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
