@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { DiffTooLarge, GitHubError, type PullRequest, type Readiness, type Stack } from "./core/types";
+import { parseReadiness, readinessQuery, type ReadinessResponse } from "./core/readiness";
+import { DiffTooLarge, GitHubError, type PullRequest, type Stack } from "./core/types";
 import { API, getGitHubToken, invalidateGitHubToken } from "./github-token";
 
 export { GitHubError };
@@ -352,102 +353,15 @@ export async function getBranchPulls(
   return { pulls: data.map(({ number }) => ({ number })), fetched_at: fetchedAt };
 }
 
-type GraphQLPull = {
-  mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
-  reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
-  commits: { nodes: { commit: { statusCheckRollup: { state: string } | null } }[] };
-  baseRef: { compare: { behindBy: number } | null } | null;
-  reviewThreads: {
-    nodes: {
-      isResolved: boolean;
-      path: string;
-      line: number | null;
-      comments: { nodes: { author: { login: string } | null; body: string; url: string }[] };
-    }[];
-  };
-};
-
-const CHECKS: Record<string, Readiness["checks"]> = {
-  SUCCESS: "success",
-  FAILURE: "failure",
-  ERROR: "failure",
-  PENDING: "pending",
-  EXPECTED: "pending",
-};
-
-const REVIEW: Record<NonNullable<GraphQLPull["reviewDecision"]>, Readiness["review_decision"]> = {
-  APPROVED: "approved",
-  CHANGES_REQUESTED: "changes_requested",
-  REVIEW_REQUIRED: "review_required",
-};
-
-const MERGEABLE: Record<GraphQLPull["mergeable"], Readiness["mergeable"]> = {
-  MERGEABLE: "mergeable",
-  CONFLICTING: "conflicting",
-  UNKNOWN: "unknown",
-};
-
 /**
  * CI, review and merge state for open pull requests: one GraphQL request for
  * all of them. Needs a token, as GraphQL always does.
  */
 export async function getReadiness(owner: string, repo: string, pulls: PullRequest[]) {
   assertRepo(owner, repo);
-  // Numbers and SHAs come from GitHub, but they're written into the query,
-  // so check them.
-  const fields = pulls.map(({ number, head: { sha } }) => {
-    if (!Number.isInteger(number) || !/^[0-9a-f]{40}$/.test(sha)) {
-      throw new GitHubError(502, `Unexpected pull request ${number}`);
-    }
-    return `p${number}: pullRequest(number: ${number}) {
-      mergeable
-      reviewDecision
-      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
-      baseRef { compare(headRef: "${sha}") { behindBy } }
-      reviewThreads(first: 100) {
-        nodes {
-          isResolved
-          path
-          line
-          comments(first: 1) { nodes { author { login } body url } }
-        }
-      }
-    }`;
-  });
-  const query = `query($owner: String!, $repo: String!) {
-    repository(owner: $owner, name: $repo) { ${fields.join("\n")} }
-  }`;
-  const { data: res, fetchedAt } = await ghFetched<{
-    data?: { repository: Record<string, GraphQLPull | null> | null };
-    errors?: { message: string; path?: (string | number)[] }[];
-  }>("/graphql", {
-    body: { query, variables: { owner, repo } },
+  const { data, fetchedAt } = await ghFetched<ReadinessResponse>("/graphql", {
+    body: { query: readinessQuery(pulls), variables: { owner, repo } },
     tags: pulls.map((p) => cacheTag.pull(owner, repo, p.number)),
   });
-  const repository = res.data?.repository;
-  if (!repository) throw new GitHubError(502, res.errors?.[0]?.message ?? "GitHub GraphQL failed");
-  // Errors can come with partial data, the failed fields null. A null field
-  // would read as a real value (no CI, say), so drop those pull requests.
-  const failed = new Set(res.errors?.map((e) => e.path?.[1]));
-
-  const readiness = new Map<number, Readiness>();
-  for (const { number } of pulls) {
-    const pr = repository[`p${number}`];
-    if (!pr || failed.has(`p${number}`)) continue;
-    const rollup = pr.commits.nodes[0]?.commit.statusCheckRollup;
-    const compare = pr.baseRef?.compare;
-    readiness.set(number, {
-      checks: rollup ? (CHECKS[rollup.state] ?? "pending") : "none",
-      review_decision: pr.reviewDecision ? (REVIEW[pr.reviewDecision] ?? null) : null,
-      mergeable: MERGEABLE[pr.mergeable] ?? "unknown",
-      needs_rebase: compare ? compare.behindBy > 0 : null,
-      threads: pr.reviewThreads.nodes.flatMap(({ isResolved, path, line, comments }) => {
-        const first = comments.nodes[0];
-        if (isResolved || !first) return [];
-        return [{ path, line, author: first.author?.login ?? null, body: first.body, url: first.url }];
-      }),
-      fetched_at: fetchedAt,
-    });
-  }
-  return readiness;
+  return parseReadiness(data, pulls, fetchedAt);
 }
