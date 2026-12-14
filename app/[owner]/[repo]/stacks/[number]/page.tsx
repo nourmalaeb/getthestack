@@ -273,7 +273,7 @@ function Blocked({ blocker }: { blocker: Blocker }) {
 }
 
 function StackBadge({ stack, pulls }: { stack: Stack; pulls: PullRequest[] }) {
-  if (stack.open) return <span className="text-green-600 dark:text-green-400">Open</span>;
+  if (stack.open) return <span className="text-green-700 dark:text-green-400">Open</span>;
   // GitHub closes a stack once its last layer merges; that's a finished one.
   return pulls.every((p) => p.merged_at) ? (
     <span className="text-purple-600 dark:text-purple-400">Merged</span>
@@ -358,10 +358,10 @@ function PullCard({
                 You came from here
               </span>
             )}
-            {isTop && <TopLabel />}
             <PullStatus pr={pr} />
           </span>
         </div>
+        {/* The title links to the pull request, the line counts to its diff. */}
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-secondary">
           <span>#{pr.number}</span>
           <span className="flex items-center gap-1.5">
@@ -369,17 +369,20 @@ function PullCard({
             <img src={pr.user.avatar_url} alt="" width={16} height={16} className="rounded-full" />
             {pr.user.login}
           </span>
-          <LinesChanged additions={pr.additions} deletions={pr.deletions} />
+          <a
+            href={`${pr.html_url}/files`}
+            title="Files changed"
+            className="rounded-sm hover:underline"
+          >
+            <span className="sr-only">Files changed: </span>
+            <LinesChanged additions={pr.additions} deletions={pr.deletions} />
+          </a>
           <span>{count(pr.changed_files, "file")}</span>
           {pr.comments + pr.review_comments > 0 && (
             <span>{count(pr.comments + pr.review_comments, "comment")}</span>
           )}
-          <span className="ml-auto flex gap-1.5">
-            <QuickLink href={pr.html_url}>Conversation</QuickLink>
-            <QuickLink href={`${pr.html_url}/files`}>Files changed</QuickLink>
-          </span>
+          <Readiness pr={pr} position={position} />
         </div>
-        <ReadinessRow pr={pr} position={position} />
 
         {pr.body_html?.trim() && (
           <details className="group mt-3">
@@ -428,8 +431,11 @@ const REVIEW = {
   review_required: { label: "Review required", color: "text-amber-700 dark:text-amber-400" },
 } as const;
 
-/** CI, review and merge state for an open layer, when GitHub gave it. */
-function ReadinessRow({ pr, position }: { pr: PullRequest; position: number }) {
+/**
+ * CI, review and merge state for an open layer, when GitHub gave it: items
+ * for the card's meta row.
+ */
+function Readiness({ pr, position }: { pr: PullRequest; position: number }) {
   const state = pr.readiness;
   if (pr.state !== "open" || !state) return null;
   const checks = CHECKS[state.checks];
@@ -437,7 +443,7 @@ function ReadinessRow({ pr, position }: { pr: PullRequest; position: number }) {
   const threads = state.threads.length;
   const blocks = needsRebase(pr, position);
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-secondary">
+    <>
       <span className="flex items-center gap-1.5">
         <span aria-hidden className={`size-2 rounded-full ${checks.dot}`} />
         {checks.label}
@@ -463,7 +469,7 @@ function ReadinessRow({ pr, position }: { pr: PullRequest; position: number }) {
           {blocks ? "Needs rebase" : `Behind ${pr.base.ref}`}
         </Pill>
       )}
-    </div>
+    </>
   );
 }
 
@@ -477,20 +483,8 @@ function Pill({
   children: React.ReactNode;
 }) {
   return (
-    <span title={title} className={`rounded-full px-2 py-px font-medium ${className}`}>
+    <span title={title} className={`rounded-full px-2 py-px text-xs font-medium ${className}`}>
       {children}
-    </span>
-  );
-}
-
-/** A pill with a gradient outline: the gradient shows through a 1px gap
- * around a background-colored inside, keeping the text readable. */
-function TopLabel() {
-  return (
-    <span aria-hidden className={`rounded-full p-px ${TOP_GRADIENT}`}>
-      <span className="block rounded-full bg-background px-2 py-px text-xs font-medium">
-        Top of stack
-      </span>
     </span>
   );
 }
@@ -500,7 +494,7 @@ function LinesChanged({ additions, deletions }: { additions: number; deletions: 
     <span className="font-mono whitespace-nowrap">
       {/* Like GitHub, a side with nothing in it is left out. */}
       {(additions > 0 || deletions === 0) && (
-        <span className="text-green-600 dark:text-green-400">
+        <span className="text-green-700 dark:text-green-400">
           +{additions.toLocaleString("en-US")}
         </span>
       )}
@@ -525,17 +519,6 @@ function Title({ text }: { text: string }) {
     ) : (
       word
     ),
-  );
-}
-
-function QuickLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={href}
-      className="rounded-md border border-neutral-200 px-2 py-0.5 text-xs text-secondary transition-colors hover:border-neutral-400 hover:text-foreground dark:border-neutral-800 dark:text-secondary dark:hover:border-neutral-600"
-    >
-      {children}
-    </a>
   );
 }
 

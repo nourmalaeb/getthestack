@@ -122,7 +122,7 @@ export function duration(seconds: number) {
 function StatusIcon({ status }: { status: PartStatus }) {
   if (status === "ok") {
     return (
-      <span className="w-3 shrink-0 text-green-600 dark:text-green-400">
+      <span className="w-3 shrink-0 text-green-700 dark:text-green-400">
         <span aria-hidden>✓</span>
         <span className="sr-only">Found:</span>
       </span>
