@@ -19,8 +19,8 @@ export default async function Home(props: PageProps<"/">) {
       />
 
       <p className="mt-8 text-sm text-secondary">
-        Or drag <Bookmarklet /> to your bookmarks bar, then click it on any pull request or stack
-        page on GitHub.
+        Or drag <Bookmarklet /> to your bookmarks bar, then click it on any pull request, stack or
+        branch page on GitHub.
       </p>
     </main>
   );

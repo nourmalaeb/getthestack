@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * A link to drag to the bookmarks bar. Clicked on a GitHub pull request or
- * stack page, it opens that page here (through /go, which reads
+ * A link to drag to the bookmarks bar. Clicked on a GitHub pull request,
+ * stack or branch page, it opens that page here (through /go, which reads
  * the URL the same way as the paste box).
  */
 export function Bookmarklet() {
