@@ -2,6 +2,7 @@ import { type Bodies, selectDescription } from "./description";
 import {
   GitHubError,
   InvalidOption,
+  NoBranchPull,
   type PullRequest,
   type Stack,
   type StackSource,
@@ -70,8 +71,9 @@ export async function loadBranch(
   branch: string,
 ) {
   const open = await source.getBranchPulls(owner, repo, branch, "open");
-  const [pull] = open.length ? open : await source.getBranchPulls(owner, repo, branch, "closed");
-  if (!pull) throw new GitHubError(404, `No pull request from branch ${branch}`);
+  const found = open.pulls.length ? open : await source.getBranchPulls(owner, repo, branch, "closed");
+  const [pull] = found.pulls;
+  if (!pull) throw new NoBranchPull(branch, fetchedAt(open, found));
   return loadPull(source, owner, repo, String(pull.number));
 }
 
@@ -79,7 +81,7 @@ export async function loadBranch(
  * When the oldest of the data was fetched from GitHub, or undefined if the
  * source doesn't say. Everything else is at least this fresh.
  */
-export function fetchedAt(...items: ({ fetched_at?: string } | null | undefined)[]) {
+function fetchedAt(...items: ({ fetched_at?: string } | null | undefined)[]) {
   const times = items.flatMap((item) => (item?.fetched_at ? [item.fetched_at] : []));
   return times.length ? times.reduce((a, b) => (Date.parse(a) <= Date.parse(b) ? a : b)) : undefined;
 }

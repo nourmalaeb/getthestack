@@ -23,6 +23,19 @@ export class StackPullMissing extends GitHubError {
 }
 
 /** A request option (e.g. a query parameter) that can't be used. */
+/**
+ * No pull request from a branch. Unlike other 404s it can come from cached
+ * data (an empty list), so it says when that was fetched.
+ */
+export class NoBranchPull extends GitHubError {
+  constructor(
+    branch: string,
+    public fetchedAt?: string,
+  ) {
+    super(404, `No pull request from branch ${branch}`);
+  }
+}
+
 export class InvalidOption extends Error {
   constructor(
     /** The option's name, e.g. "focus". */
@@ -100,5 +113,5 @@ export interface StackSource {
     repo: string,
     branch: string,
     state: "open" | "closed",
-  ): Promise<{ number: number }[]>;
+  ): Promise<{ pulls: { number: number }[]; fetched_at?: string }>;
 }

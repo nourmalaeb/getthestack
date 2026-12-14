@@ -179,9 +179,9 @@ export async function getBranchPulls(
   assertRepo(owner, repo);
   const head = encodeURIComponent(`${owner}:${branch}`);
   // Only numbers: getPull fetches each in full, and checks the repo is public.
-  const pulls = await gh<{ number: number }[]>(
+  const { data, fetchedAt } = await ghFetched<{ number: number }[]>(
     `/repos/${owner}/${repo}/pulls?head=${head}&state=${state}&sort=created&direction=desc&per_page=10`,
     { tag: cacheTag.branch(owner, repo, branch) },
   );
-  return pulls.map(({ number }) => ({ number }));
+  return { pulls: data.map(({ number }) => ({ number })), fetched_at: fetchedAt };
 }

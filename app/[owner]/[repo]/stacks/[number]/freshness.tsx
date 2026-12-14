@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { refreshStack } from "./actions";
 
@@ -19,7 +18,6 @@ export function Freshness({
   repo: string;
   number: string;
 }) {
-  const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +32,6 @@ export function Freshness({
     startTransition(async () => {
       const result = await refreshStack(owner, repo, number);
       if (result.error) setError(result.error);
-      router.refresh();
     });
   }
 

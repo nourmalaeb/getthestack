@@ -1,6 +1,5 @@
 import {
   type Focus,
-  fetchedAt,
   findFocus,
   type LoadedStack,
   lookupFocus,
@@ -103,7 +102,7 @@ export function pullLookupToMarkdown(
     "",
     "This pull request isn't part of a stack.",
     "",
-    ...asOf(fetchedAt(pull)),
+    ...asOf(pull.fetched_at),
     ...pullToMarkdown(pull, { bodies: options.bodies }),
   ];
   return lines.join("\n") + "\n";
