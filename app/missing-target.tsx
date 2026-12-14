@@ -113,7 +113,7 @@ function summary(props: Props) {
   return `GitHub couldn't say which part is wrong right now. Try again in a minute.`;
 }
 
-function duration(seconds: number) {
+export function duration(seconds: number) {
   if (seconds < 90) return `${seconds} second${seconds === 1 ? "" : "s"}`;
   const minutes = Math.ceil(seconds / 60);
   return `${minutes} minutes`;

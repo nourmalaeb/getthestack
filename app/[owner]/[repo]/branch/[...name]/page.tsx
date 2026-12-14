@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { duration } from "@/app/missing-target";
 import { StackForm } from "@/app/stack-form";
 import { GitHubError } from "@/lib/github";
 import { loadBranch } from "@/lib/stack";
@@ -39,7 +40,7 @@ export default async function BranchRedirect(props: Props) {
       </h1>
       <p className="mt-2 text-secondary">
         {retryAfter ? (
-          <>GitHub&apos;s rate limit was hit. Try again in {retryAfter} seconds.</>
+          <>GitHub&apos;s rate limit was hit. Try again in {duration(retryAfter)}.</>
         ) : (
           <>
             <code className="font-mono">
