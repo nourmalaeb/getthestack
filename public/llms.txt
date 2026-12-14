@@ -25,7 +25,7 @@ All work on the `.md` and `.json` URLs above (stacks, pull requests and branches
 - `?focus={pr}`: the pull request you're looking at. The Markdown opens with where it sits ("You are looking at #4, layer 3 of 5. It builds on #3, and #5 builds on it.") and marks its section; the JSON's `focus` gives its number and position. On pull request and branch URLs, the focus is always that pull request. A pull request that isn't in the stack is a 400.
 - `?bodies=none|first-paragraph|full`: how much of each description to include. Default `full`. `first-paragraph` is the first block that isn't a heading; the Markdown links to the full description when it's cut. Descriptions are most of the output, so `none` or `first-paragraph` keeps it small.
 - `?fields=number,status,head`: JSON only. Keep only these fields of each pull request. Unknown fields are a 400 that lists the valid ones.
-- `?fresh=1`: skip the cache and fetch from GitHub again, if the cached data is more than 10 seconds old. Use it right after a push or merge.
+- `?fresh=1`: skip the cache and fetch from GitHub again, if the cached data is more than 10 seconds old. Use it right after a push or merge, or after opening a pull request from a branch the branch URL said had none.
 
 ## JSON schema
 
@@ -117,5 +117,5 @@ The `.json` URLs return errors as `{ "error": "message", "code": "not_found", "r
 
 - Data comes live from the GitHub API and is cached for about 60 seconds. `fetched_at` and the Markdown's "Data as of" line say how old it is; `?fresh=1` refetches.
 - `.md` and `.json` responses have an `ETag`. Send it back as `If-None-Match` to get a `304 Not Modified` when nothing changed. The body includes `fetched_at`, so it changes whenever the cache refetches.
-- They're served with `Access-Control-Allow-Origin: *`, so browser code can fetch them.
+- They're served with `Access-Control-Allow-Origin: *`, and answer CORS preflights, so browser code on any site can fetch them, `If-None-Match` included.
 - Only public repositories are served; anything else is a 404.
