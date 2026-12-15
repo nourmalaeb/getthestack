@@ -45,6 +45,8 @@ All work on the `.md` and `.json` URLs above (stacks, pull requests and branches
 - `?focus={pr}`: the pull request you're looking at. The Markdown opens with where it sits ("You are looking at #4, layer 3 of 5. It builds on #3, and #5 builds on it.") and marks its section; the JSON's `focus` gives its number and position. On pull request and branch URLs, the focus is always that pull request. A pull request that isn't in the stack is a 400.
 - `?bodies=none|first-paragraph|full`: how much of each description to include. Default `full`. `first-paragraph` is the first block that isn't a heading; the Markdown links to the full description when it's cut. Descriptions are most of the output, so `none` or `first-paragraph` keeps it small.
 - `?threads=1`: list each open pull request's unresolved review threads (file, line, who started it, its first comment cut to 500 characters, and a link): the work left to do on it. Without it, only their number is given.
+- `?checks=1`: list each open pull request's checks (check runs and commit statuses on its head commit), failing ones first, each with its result and a link to its details. The Markdown lists those that failed, are running or were cancelled, and counts the rest. Without it, only the CI rollup is given.
+- `?deployments=1`: list each open pull request's deployments: the head commit's latest deployment to each environment, with its live URL (e.g. a Vercel preview).
 - `?fields=number,status,head`: JSON only. Keep only these fields of each pull request. Unknown fields are a 400 that lists the valid ones.
 - `?fresh=1`: skip the cache and fetch from GitHub again, if the cached data is more than 10 seconds old. Use it right after a push or merge, or after opening a pull request from a branch the branch URL said had none.
 
@@ -74,6 +76,9 @@ A stack, from `/stacks/{n}.json` (and from the pull request and branch URLs, wit
     - `needs_rebase` (boolean): `base` has commits `head` doesn't, e.g. the layer below was pushed to since this one was rebased.
     - `open_threads` (number): unresolved review threads, counting the first 100.
     - `threads` (array): only with `?threads=1`. Each unresolved thread, oldest first: `path`, `line` (null once the code it was on has changed), `author` (null for a deleted account), `body` (its first comment, Markdown) and `url`.
+    - `check_runs` (array): only with `?checks=1`. Each check on `head_sha`, failing first, of the first 100: `name`, `result` (`failure`, `pending`, `cancelled`, `success`, `neutral` or `skipped`) and `url` (its details, or null).
+    - `checks_total` (number): only with `?checks=1`. How many checks there are, including any past the first 100.
+    - `deployments` (array): only with `?deployments=1`. The latest deployment of `head_sha` to each environment, newest first: `environment` (e.g. `Preview`), `state` (`success`, `failure`, `pending` or `inactive`), `url` (the live site, or null; for a Vercel preview, the branch's URL, which always shows its latest deployment), `deployment_url` (this deployment's own URL, or null), `log_url` (its build log, or null) and `created_at`.
   - `additions`, `deletions`, `changed_files` (number): the pull request's own diff, against its base.
   - `comments` (number): conversation and review comments together.
   - `updated_at` (string, ISO 8601).

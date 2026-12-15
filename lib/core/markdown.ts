@@ -15,8 +15,8 @@ import {
   stackTitle,
   trimThread,
 } from "./stack";
-import { type Bodies, containDescription, selectDescription } from "./description";
-import type { PullRequest, ReviewThread } from "./types";
+import { containDescription, selectDescription } from "./description";
+import type { Check, Deployment, PullRequest, Readiness, ReviewThread } from "./types";
 
 const STATUS_LABEL = {
   merged: "Merged",
@@ -54,8 +54,7 @@ export function stackToMarkdown(loaded: LoadedStack, options: StackOptions = {})
       ...pullToMarkdown(pr, {
         position: { at: i + 1, size: pulls.length },
         focused: pr.number === focus?.number,
-        bodies: options.bodies,
-        threads: options.threads,
+        ...options,
       }),
     );
   });
@@ -153,7 +152,7 @@ export function pullLookupToMarkdown(
     "This pull request isn't part of a stack.",
     "",
     ...asOf(pullFetchedAt(pull)),
-    ...pullToMarkdown(pull, { bodies: options.bodies, threads: options.threads }),
+    ...pullToMarkdown(pull, options),
   ];
   return lines.join("\n") + "\n";
 }
@@ -166,14 +165,13 @@ function pullToMarkdown(
     focused = false,
     bodies = "full",
     threads = false,
-  }: {
+    checks = false,
+    deployments = false,
+  }: Pick<StackOptions, "bodies" | "threads" | "checks" | "deployments"> & {
     /** Its place in a stack, if it's in one. */
     position?: { at: number; size: number };
     /** It's the one the reader is looking at. */
     focused?: boolean;
-    bodies?: Bodies;
-    /** List its unresolved review threads, not just count them. */
-    threads?: boolean;
   },
 ) {
   const comments = pr.comments + pr.review_comments;
@@ -205,6 +203,11 @@ function pullToMarkdown(
   const open = pr.readiness?.threads ?? [];
   if (threads && open.length) {
     lines.push("", "### Open review threads", "", ...open.map(threadLine));
+  }
+  const state = pr.readiness;
+  if (checks && state?.checks_total) lines.push("", "### Checks", "", ...checkLines(pr, state));
+  if (deployments && state?.deployments.length) {
+    lines.push("", "### Deployments", "", ...state.deployments.map(deploymentLine));
   }
   return lines;
 }
@@ -244,6 +247,48 @@ function readinessLines(pr: PullRequest) {
     lines.push(`- Needs a rebase: ${rebase}`);
   }
   return lines;
+}
+
+const RESULT_LABEL: Record<Check["result"], string> = {
+  success: "passed",
+  failure: "failed",
+  pending: "running",
+  cancelled: "cancelled",
+  skipped: "skipped",
+  neutral: "neutral",
+};
+
+/** Results that need nothing done, counted rather than listed. */
+const QUIET = new Set<Check["result"]>(["success", "skipped", "neutral"]);
+
+/**
+ * Each check that failed, is running or was cancelled, then how many others
+ * passed or were skipped: a long list of passes is mostly noise.
+ */
+function checkLines(pr: PullRequest, { check_runs, checks_total }: Readiness) {
+  const lines = check_runs
+    .filter((c) => !QUIET.has(c.result))
+    .map(({ name, result, url }) => `- ${RESULT_LABEL[result]}: ${name}${url ? ` ${url}` : ""}`);
+  const quiet = [...QUIET].flatMap((result) => {
+    const n = check_runs.filter((c) => c.result === result).length;
+    return n ? [`${n} ${RESULT_LABEL[result]}`] : [];
+  });
+  if (quiet.length) lines.push(`- ${quiet.join(", ")}`);
+  const unlisted = checks_total - check_runs.length;
+  if (unlisted > 0) lines.push(`- ${unlisted} more not fetched: ${pr.html_url}/checks`);
+  return lines;
+}
+
+const DEPLOYMENT_LABEL: Record<Deployment["state"], string> = {
+  success: "live",
+  failure: "failed",
+  pending: "deploying",
+  inactive: "inactive",
+};
+
+/** E.g. "- Preview (live): https://…" */
+function deploymentLine({ environment, state, url, log_url }: Deployment) {
+  return `- ${environment} (${DEPLOYMENT_LABEL[state]}): ${url ?? log_url ?? "no URL"}`;
 }
 
 /** E.g. "- `lib/a.ts:12`, @bob: Rename this? https://…" */
