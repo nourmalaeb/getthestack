@@ -200,7 +200,7 @@ export default async function StackPage(props: Props) {
         base={
           // Same border width, padding, and number column as PullCard, so the
           // glyph lines up with the positions and the branch with the titles.
-          <div className="flex items-center gap-4 border border-transparent px-4 font-mono text-sm">
+          <div className="flex items-center gap-4 border border-transparent px-card font-mono text-sm">
             <span
               aria-hidden
               className="shrink-0 text-right text-secondary"
@@ -319,14 +319,20 @@ function PullCard({
       // The top card's bar is a 4px strip of background starting at the
       // border's outer edge, showing through a transparent top border, so it
       // sits flush with the edge and follows the rounded corners.
-      className={`flex gap-4 rounded-lg border p-4 ${
-        focused ? "ring-2 ring-sky-500 ring-offset-2 ring-offset-background " : ""
-      }${
+      className={`relative flex gap-4 rounded-lg border p-card ${
         isTop
           ? `border-neutral-300 border-t-transparent bg-[length:100%_4px] bg-origin-border bg-no-repeat shadow-sm dark:border-neutral-700 dark:border-t-transparent ${TOP_GRADIENT}`
           : "border-neutral-200 dark:border-neutral-800"
       }`}
     >
+      {/* Centred in the page's margin, level with the title's first line.
+          Browsers skip backgrounds when printing unless told otherwise. */}
+      {focused && (
+        <span
+          aria-hidden
+          className="absolute top-card left-[calc(var(--spacing-gutter)/-2)] h-(--leading-title) w-1 -translate-x-1/2 rounded-full bg-sky-500 [print-color-adjust:exact]"
+        />
+      )}
       <span
         className="shrink-0 pt-0.5 text-right font-mono text-sm text-secondary"
         style={{ width: numberColumnWidth(size) }}
@@ -359,7 +365,7 @@ function PullCard({
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           {/* Long words (a URL, a class name) break anywhere rather than overflow. */}
-          <h2 className="font-medium leading-snug wrap-anywhere">
+          <h2 className="font-medium leading-title wrap-anywhere">
             <a href={pr.html_url} className="hover:underline">
               <Title text={pr.title} />
             </a>

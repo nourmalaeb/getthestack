@@ -31,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: stackOrderScript }} />
       </head>
       <body className="min-h-dvh">
-        <div className="max-w-3xl p-4 mx-auto min-h-dvh flex flex-col">
+        <div className="max-w-3xl p-gutter mx-auto min-h-dvh flex flex-col">
           <header className="w-full">
             <Link href="/" className="font-mono text-sm text-secondary hover:text-foreground">
               getthestack
