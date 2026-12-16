@@ -319,14 +319,20 @@ function PullCard({
       // The top card's bar is a 4px strip of background starting at the
       // border's outer edge, showing through a transparent top border, so it
       // sits flush with the edge and follows the rounded corners.
-      className={`flex gap-4 rounded-lg border p-4 ${
-        focused ? "ring-2 ring-sky-500 ring-offset-2 ring-offset-background " : ""
-      }${
+      className={`relative flex gap-4 rounded-lg border p-4 ${
         isTop
           ? `border-neutral-300 border-t-transparent bg-[length:100%_4px] bg-origin-border bg-no-repeat shadow-sm dark:border-neutral-700 dark:border-t-transparent ${TOP_GRADIENT}`
           : "border-neutral-200 dark:border-neutral-800"
       }`}
     >
+      {/* In the page's margin, level with the title's first line. Browsers
+          skip backgrounds when printing unless told otherwise. */}
+      {focused && (
+        <span
+          aria-hidden
+          className="absolute top-4 -left-2.5 h-5.5 w-1 rounded-full bg-sky-500 [print-color-adjust:exact]"
+        />
+      )}
       <span
         className="shrink-0 pt-0.5 text-right font-mono text-sm text-secondary"
         style={{ width: numberColumnWidth(size) }}
