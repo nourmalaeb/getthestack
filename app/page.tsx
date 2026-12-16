@@ -8,7 +8,7 @@ export default async function Home(props: PageProps<"/">) {
     <main className="mx-auto flex w-full min-h-full flex-col grow justify-center">
       <h1 className="text-3xl font-semibold">Get the stack</h1>
       <p className="mt-2 text-secondary">
-        Shareable links for GitHub stacked pull requests. Paste a stack or any PR in one, or swap{" "}
+        Shareable links for GitHub stacked pull requests. Paste a stack, any PR in one, or a repo for all its stacks. Or swap{" "}
         <code className="font-mono">github.com</code> for this site in the URL.
       </p>
 
