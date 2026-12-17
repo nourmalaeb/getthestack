@@ -1,7 +1,8 @@
 import "server-only";
 import { createSign } from "node:crypto";
 
-export const API = "https://api.github.com";
+/** GitHub's API. Tests point it at a stand-in (tests/browser/github.mjs). */
+export const API = process.env.GITHUB_API_URL || "https://api.github.com";
 
 // Installation tokens last an hour. Refresh a bit early so a request never
 // goes out with one that expires mid-flight.

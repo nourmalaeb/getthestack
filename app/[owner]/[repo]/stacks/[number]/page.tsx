@@ -410,6 +410,14 @@ function PullCard({
   );
 }
 
+/**
+ * GitHub's HTML with its code blocks and tables focusable, so that wide ones
+ * can be scrolled with the keyboard. Any other "<pre" in it is escaped.
+ */
+function focusableScrollers(html: string) {
+  return html.replace(/<(pre|table)(?=[\s>])/g, '<$1 tabindex="0"');
+}
+
 /** The card's tabs, each only when it has something to show. */
 function PullTabs({ pr }: { pr: PullRequest }) {
   const state = pr.readiness;
@@ -420,9 +428,9 @@ function PullTabs({ pr }: { pr: PullRequest }) {
       label: "Description",
       panel: (
         <div
-          className="prose prose-sm prose-neutral dark:prose-invert max-w-none [&_.task-list-item]:list-none [&_.task-list-item-checkbox]:mr-1.5"
+          className="prose prose-sm prose-neutral dark:prose-invert max-w-none wrap-break-word [&_table]:block [&_table]:overflow-x-auto [&_.task-list-item]:list-none [&_.task-list-item-checkbox]:mr-1.5"
           // Already sanitized by GitHub's markdown renderer.
-          dangerouslySetInnerHTML={{ __html: pr.body_html }}
+          dangerouslySetInnerHTML={{ __html: focusableScrollers(pr.body_html) }}
         />
       ),
     });

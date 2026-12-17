@@ -143,7 +143,11 @@ function FileDiff({ file, pulls }: { file: StackFile; pulls: PullRequest[] }) {
 
 function Patch({ lines }: { lines: string[] }) {
   return (
-    <pre className="overflow-x-auto border-t border-neutral-200 py-1 font-mono text-xs leading-5 dark:border-neutral-800">
+    // Focusable, so that long lines can be scrolled with the keyboard.
+    <pre
+      tabIndex={0}
+      className="overflow-x-auto border-t border-neutral-200 py-1 font-mono text-xs leading-5 dark:border-neutral-800"
+    >
       <code className="block min-w-max">
         {lines.map((line, i) => (
           <span key={i} className={`block px-4 ${lineClass(line)}`}>
