@@ -1,0 +1,118 @@
+{
+  "status": 200,
+  "body": {
+    "id": 5137047,
+    "number": 58,
+    "node_id": "PRS_kwDOUmKRFc4ATmKX",
+    "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/58",
+    "base": {
+      "ref": "main"
+    },
+    "open": false,
+    "created_at": "2026-12-14T14:42:03Z",
+    "pull_requests": [
+      {
+        "url": "https://api.github.com/repos/nourmalaeb/getthestack/pulls/55",
+        "id": 5823784915,
+        "number": 55,
+        "head": {
+          "ref": "visual/header",
+          "sha": "c6bab8f0a7f6b06612c847592c86962babfb6850",
+          "repo": {
+            "id": 1382191381,
+            "url": "https://api.github.com/repos/nourmalaeb/getthestack",
+            "name": "getthestack"
+          }
+        },
+        "base": {
+          "ref": "main",
+          "sha": "c341024dea58654bce14ec92e23705bb97de5b20",
+          "repo": {
+            "id": 1382191381,
+            "url": "https://api.github.com/repos/nourmalaeb/getthestack",
+            "name": "getthestack"
+          }
+        },
+        "node_id": "PR_kwDOUmKRFc8AAAABWx_n0w",
+        "title": "Fit the stack page's header into one stats line",
+        "state": "closed",
+        "merged_at": "2026-12-14T14:50:16Z",
+        "draft": false,
+        "html_url": "https://github.com/nourmalaeb/getthestack/pull/55",
+        "user": {
+          "login": "nourmalaeb",
+          "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+          "html_url": "https://github.com/nourmalaeb"
+        }
+      },
+      {
+        "url": "https://api.github.com/repos/nourmalaeb/getthestack/pulls/56",
+        "id": 5823785455,
+        "number": 56,
+        "head": {
+          "ref": "visual/words",
+          "sha": "195f09f2f00355a3a6c83c66a82c2b297caafe7f",
+          "repo": {
+            "id": 1382191381,
+            "url": "https://api.github.com/repos/nourmalaeb/getthestack",
+            "name": "getthestack"
+          }
+        },
+        "base": {
+          "ref": "visual/header",
+          "sha": "c6bab8f0a7f6b06612c847592c86962babfb6850",
+          "repo": {
+            "id": 1382191381,
+            "url": "https://api.github.com/repos/nourmalaeb/getthestack",
+            "name": "getthestack"
+          }
+        },
+        "node_id": "PR_kwDOUmKRFc8AAAABWx_p7w",
+        "title": "Say Merged for a finished stack, and tidy counts and titles",
+        "state": "closed",
+        "merged_at": "2026-12-14T14:50:17Z",
+        "draft": false,
+        "html_url": "https://github.com/nourmalaeb/getthestack/pull/56",
+        "user": {
+          "login": "nourmalaeb",
+          "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+          "html_url": "https://github.com/nourmalaeb"
+        }
+      },
+      {
+        "url": "https://api.github.com/repos/nourmalaeb/getthestack/pulls/57",
+        "id": 5823786037,
+        "number": 57,
+        "head": {
+          "ref": "visual/cards",
+          "sha": "9f9a05b86509ee9df74c4dd7d45ad1e7c92a3307",
+          "repo": {
+            "id": 1382191381,
+            "url": "https://api.github.com/repos/nourmalaeb/getthestack",
+            "name": "getthestack"
+          }
+        },
+        "base": {
+          "ref": "visual/words",
+          "sha": "195f09f2f00355a3a6c83c66a82c2b297caafe7f",
+          "repo": {
+            "id": 1382191381,
+            "url": "https://api.github.com/repos/nourmalaeb/getthestack",
+            "name": "getthestack"
+          }
+        },
+        "node_id": "PR_kwDOUmKRFc8AAAABWx_sNQ",
+        "title": "Put each layer's merge state on its meta row",
+        "state": "closed",
+        "merged_at": "2026-12-14T14:50:18Z",
+        "draft": false,
+        "html_url": "https://github.com/nourmalaeb/getthestack/pull/57",
+        "user": {
+          "login": "nourmalaeb",
+          "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+          "html_url": "https://github.com/nourmalaeb"
+        }
+      }
+    ]
+  }
+}
