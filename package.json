@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint",
-    "test": "vitest run",
+    "test": "vitest run --project local",
+    "test:contract": "vitest run --project contract",
     "fixtures:record": "tsx --conditions=react-server tests/record.mts",
     "build:cli": "esbuild cli/getthestack.ts --bundle --platform=node --target=node20 --format=esm --outfile=cli/dist/getthestack.mjs --banner:js='#!/usr/bin/env node'"
   },
@@ -30,7 +31,8 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
     "typescript": "^5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   },
   "packageManager": "pnpm@11.6.0"
 }

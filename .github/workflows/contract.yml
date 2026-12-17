@@ -1,0 +1,40 @@
+name: GitHub API contract
+
+# Checks the live GitHub API, not the code, so it runs daily rather than on
+# every pull request: only on those that change the check itself.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/contract.yml
+      - tests/contract/**
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+  deployments: read
+  issues: write
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      NO_COLOR: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:contract 2>&1 | tee output.txt
+        shell: bash # With pipefail, so a failure isn't lost to tee.
+      - if: failure() && github.event_name != 'pull_request'
+        run: .github/scripts/report-failure.sh "GitHub's API changed" output.txt
