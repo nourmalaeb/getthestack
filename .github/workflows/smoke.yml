@@ -1,0 +1,37 @@
+name: Production smoke test
+
+# After each production deploy, and daily for what breaks without one. On a
+# pull request only when it changes the test itself; it's still production
+# that's tested, since previews need a login.
+on:
+  deployment_status:
+  schedule:
+    - cron: "47 7 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/smoke.yml
+      - tests/smoke/**
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  smoke:
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' &&
+      github.event.deployment_status.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NO_COLOR: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm test:smoke 2>&1 | tee output.txt
+        shell: bash # With pipefail, so a failure isn't lost to tee.
+      - if: failure() && github.event_name != 'pull_request'
+        run: .github/scripts/report-failure.sh "The production site is failing its smoke test" output.txt

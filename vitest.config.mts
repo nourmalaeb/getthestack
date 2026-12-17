@@ -23,6 +23,10 @@ export default defineConfig({
         extends: true,
         test: { name: "contract", include: ["tests/contract/**/*.test.ts"], ...live },
       },
+      {
+        extends: true,
+        test: { name: "smoke", include: ["tests/smoke/**/*.test.ts"], ...live },
+      },
     ],
   },
 });
