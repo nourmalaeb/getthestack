@@ -1,0 +1,90 @@
+{
+  "status": 200,
+  "body": {
+    "url": "https://api.github.com/repos/nourmalaeb/getthestack/pulls/55",
+    "id": 5823784915,
+    "node_id": "PR_kwDOUmKRFc8AAAABWx_n0w",
+    "html_url": "https://github.com/nourmalaeb/getthestack/pull/55",
+    "number": 55,
+    "state": "closed",
+    "locked": false,
+    "title": "Fit the stack page's header into one stats line",
+    "user": {
+      "login": "nourmalaeb",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+      "html_url": "https://github.com/nourmalaeb"
+    },
+    "body": "First of the #54 stack: the header.\n\nBefore, a Ready stack had four rows above the first layer: stats, a green box, freshness, and a two-line order explainer.\n\n- **Ready** joins the stats line (\"Open · Ready to merge · 0 of 4 merged ▬▬▬▬ · into main · +526 −26 · updated just now ↻ Refresh\"). Only **Blocked** keeps a box, since its reason is worth reading.\n- **Freshness** and Refresh move onto the stats line.\n- **Order** is one short line above the list: \"↓ Top of the stack first, so it merges from the bottom up\", with Reverse order beside it. On a phone the second half is left out so it fits on one line.\n- **Phone**: the title comes before the toolbar, and the Markdown link is hidden there (Copy link covers it).\n- Lines changed read \"+526 −26\", with \"(sum)\" when they're summed across pull requests; the full wording is in a tooltip.\n\nBefore and after screenshots (desktop, phone, dark; ready, blocked, merged, worst case): https://claude.ai/artifact/9FiSJeH7r9ZZ9Uua2xHnxK\n\n**Tested:** Refresh (one POST, no errors), Reverse order and its saved order after a reload, Copy checkout and layer anchors, in headless Chromium.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "body_html": "<p dir=\"auto\">First of the <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"7002474978\" data-permission-text=\"Title is private\" data-url=\"https://github.com/nourmalaeb/getthestack/issues/54\" data-hovercard-type=\"issue\" data-hovercard-url=\"/nourmalaeb/getthestack/issues/54/hovercard\" href=\"https://github.com/nourmalaeb/getthestack/issues/54\">#54</a> stack: the header.</p>\n<p dir=\"auto\">Before, a Ready stack had four rows above the first layer: stats, a green box, freshness, and a two-line order explainer.</p>\n<ul dir=\"auto\">\n<li><strong>Ready</strong> joins the stats line (\"Open · Ready to merge · 0 of 4 merged ▬▬▬▬ · into main · +526 −26 · updated just now ↻ Refresh\"). Only <strong>Blocked</strong> keeps a box, since its reason is worth reading.</li>\n<li><strong>Freshness</strong> and Refresh move onto the stats line.</li>\n<li><strong>Order</strong> is one short line above the list: \"↓ Top of the stack first, so it merges from the bottom up\", with Reverse order beside it. On a phone the second half is left out so it fits on one line.</li>\n<li><strong>Phone</strong>: the title comes before the toolbar, and the Markdown link is hidden there (Copy link covers it).</li>\n<li>Lines changed read \"+526 −26\", with \"(sum)\" when they're summed across pull requests; the full wording is in a tooltip.</li>\n</ul>\n<p dir=\"auto\">Before and after screenshots (desktop, phone, dark; ready, blocked, merged, worst case): <a href=\"https://claude.ai/artifact/9FiSJeH7r9ZZ9Uua2xHnxK\" rel=\"nofollow\">https://claude.ai/artifact/9FiSJeH7r9ZZ9Uua2xHnxK</a></p>\n<p dir=\"auto\"><strong>Tested:</strong> Refresh (one POST, no errors), Reverse order and its saved order after a reload, Copy checkout and layer anchors, in headless Chromium.</p>\n<p dir=\"auto\">🤖 Generated with <a href=\"https://claude.com/claude-code\" rel=\"nofollow\">Claude Code</a></p>",
+    "body_text": "First of the #54 stack: the header.\nBefore, a Ready stack had four rows above the first layer: stats, a green box, freshness, and a two-line order explainer.\n\nReady joins the stats line (\"Open · Ready to merge · 0 of 4 merged ▬▬▬▬ · into main · +526 −26 · updated just now ↻ Refresh\"). Only Blocked keeps a box, since its reason is worth reading.\nFreshness and Refresh move onto the stats line.\nOrder is one short line above the list: \"↓ Top of the stack first, so it merges from the bottom up\", with Reverse order beside it. On a phone the second half is left out so it fits on one line.\nPhone: the title comes before the toolbar, and the Markdown link is hidden there (Copy link covers it).\nLines changed read \"+526 −26\", with \"(sum)\" when they're summed across pull requests; the full wording is in a tooltip.\n\nBefore and after screenshots (desktop, phone, dark; ready, blocked, merged, worst case): https://claude.ai/artifact/9FiSJeH7r9ZZ9Uua2xHnxK\nTested: Refresh (one POST, no errors), Reverse order and its saved order after a reload, Copy checkout and layer anchors, in headless Chromium.\n🤖 Generated with Claude Code",
+    "labels": [],
+    "milestone": null,
+    "active_lock_reason": null,
+    "created_at": "2026-12-14T14:41:54Z",
+    "updated_at": "2026-12-14T14:50:20Z",
+    "closed_at": "2026-12-14T14:50:16Z",
+    "merged_at": "2026-12-14T14:50:16Z",
+    "merge_commit_sha": "5427b51e0fdd0e1483184d763e76ed2f38db3a89",
+    "assignee": null,
+    "assignees": [],
+    "requested_reviewers": [],
+    "requested_teams": [],
+    "head": {
+      "label": "nourmalaeb:visual/header",
+      "ref": "visual/header",
+      "repo": {
+        "full_name": "nourmalaeb/getthestack",
+        "private": false
+      },
+      "sha": "c6bab8f0a7f6b06612c847592c86962babfb6850",
+      "user": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      }
+    },
+    "base": {
+      "label": "nourmalaeb:main",
+      "ref": "main",
+      "repo": {
+        "full_name": "nourmalaeb/getthestack",
+        "private": false
+      },
+      "sha": "c341024dea58654bce14ec92e23705bb97de5b20",
+      "user": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      }
+    },
+    "author_association": "OWNER",
+    "auto_merge": null,
+    "stack": {
+      "base": {
+        "ref": "main",
+        "sha": null
+      },
+      "id": 5137047,
+      "number": 58,
+      "position": 1,
+      "size": 3
+    },
+    "draft": false,
+    "merged": true,
+    "mergeable": null,
+    "rebaseable": null,
+    "mergeable_state": "unknown",
+    "merged_by": {
+      "login": "nourmalaeb",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+      "html_url": "https://github.com/nourmalaeb"
+    },
+    "comments": 1,
+    "review_comments": 0,
+    "maintainer_can_modify": false,
+    "commits": 1,
+    "additions": 79,
+    "deletions": 70,
+    "changed_files": 3
+  }
+}

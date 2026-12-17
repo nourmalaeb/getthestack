@@ -1,0 +1,64 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/pulls/82",
+      "id": 5878349024,
+      "node_id": "PR_kwDOUmKRFc8AAAABXmB84A",
+      "html_url": "https://github.com/nourmalaeb/getthestack/pull/82",
+      "number": 82,
+      "state": "closed",
+      "locked": false,
+      "title": "Match a Vercel preview to its project by environment name",
+      "user": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      },
+      "body": "In a repository with several Vercel projects, the Previews tab could link a deployment to another project's site. On oneprojectorg/common#3300, \"Preview – api\" opened the `app` site.\n\nVercel's comment on that pull request lists only `app`, and the code took a lone listed project to be the right one for any Vercel deployment.\n\nVercel already names the environment after the project (\"Preview – api\"), so this matches on that name. When the comment doesn't list the project, the link is the deployment's own URL: the right site, but only for that commit. A plain \"Preview\" still gets the branch URL if the comment lists exactly one project.\n\n**Tested**\n- With the CLI on six pull requests in oneprojectorg/common: each `app` preview links to its branch URL, and each `api` preview to its own deployment.\n- Typecheck, lint and the production build pass.\n- With one project: this pull request's own \"Preview\" deployment gets its branch URL.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+      "labels": [],
+      "milestone": null,
+      "active_lock_reason": null,
+      "created_at": "2026-12-17T02:26:35Z",
+      "updated_at": "2026-12-17T02:46:46Z",
+      "closed_at": "2026-12-17T02:46:44Z",
+      "merged_at": "2026-12-17T02:46:44Z",
+      "merge_commit_sha": "a12c5778e2eaa02c87ece1dd029dee05ac4b56c9",
+      "assignee": null,
+      "assignees": [],
+      "requested_reviewers": [],
+      "requested_teams": [],
+      "head": {
+        "label": "nourmalaeb:fix/preview-project",
+        "ref": "fix/preview-project",
+        "repo": {
+          "full_name": "nourmalaeb/getthestack",
+          "private": false
+        },
+        "sha": "8739ac9924e45a3266fdd87c8a214bb9dc721cb5",
+        "user": {
+          "login": "nourmalaeb",
+          "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+          "html_url": "https://github.com/nourmalaeb"
+        }
+      },
+      "base": {
+        "label": "nourmalaeb:main",
+        "ref": "main",
+        "repo": {
+          "full_name": "nourmalaeb/getthestack",
+          "private": false
+        },
+        "sha": "dca16d978f8450a0daf485949ecb17ae46140cf4",
+        "user": {
+          "login": "nourmalaeb",
+          "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+          "html_url": "https://github.com/nourmalaeb"
+        }
+      },
+      "author_association": "OWNER",
+      "auto_merge": null,
+      "draft": false
+    }
+  ]
+}

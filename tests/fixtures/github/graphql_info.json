@@ -1,0 +1,206 @@
+{
+  "p2": {
+    "title": "Serve each stack as Markdown for LLMs and agents",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p36": {
+    "title": "Move stack serialization into shared core code",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p46": {
+    "title": "Add a \"Copy checkout\" button and an anchor for each layer",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p49": {
+    "title": "Add CI, review, mergeable and rebase state to each open pull request",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p55": {
+    "title": "Fit the stack page's header into one stats line",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p59": {
+    "title": "Serve diffs: one layer's, the whole stack's and a pull request's",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p69": {
+    "title": "Fetch each check and deployment with the merge state",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p83": {
+    "title": "Add a test runner, and CI on every pull request",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p3": {
+    "title": "Advertise the Markdown version from each stack page",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p4": {
+    "title": "Serve each stack as JSON",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p5": {
+    "title": "Make the merge order explicit in the stack page HTML",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p6": {
+    "title": "Add /llms.txt describing the URL scheme",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p37": {
+    "title": "Add machine-readable error codes to the data routes",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p38": {
+    "title": "Serve .json and .md on /pull/{n}, including for unstacked PRs",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p39": {
+    "title": "Point out one pull request in a stack with ?focus=",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p40": {
+    "title": "Look up a stack by branch name",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p41": {
+    "title": "Shrink the data routes' output: summary table, ?bodies=, ?fields=",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p42": {
+    "title": "Show how fresh the data is, and let readers refetch it",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p43": {
+    "title": "Add ETags, 304 Not Modified and CORS to the data routes",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p44": {
+    "title": "Document the JSON schema, parameters and errors in llms.txt",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p47": {
+    "title": "Add a bookmarklet to open a GitHub page's stack here",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p50": {
+    "title": "Count each open pull request's unresolved review threads, and list them with ?threads=1",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p52": {
+    "title": "Say what's blocking the stack",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p53": {
+    "title": "Show each layer's CI, review and merge state on the stack page",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p56": {
+    "title": "Say Merged for a finished stack, and tidy counts and titles",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p57": {
+    "title": "Put each layer's merge state on its meta row",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p60": {
+    "title": "Show the whole stack's diff, each file labelled with the layers that changed it",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p62": {
+    "title": "List a repo's stacks: /{owner}/{repo}/stacks.json and .md",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p63": {
+    "title": "Move the readiness query into lib/core",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p64": {
+    "title": "Add a getthestack CLI that reads stacks through your gh login",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p65": {
+    "title": "Add a page listing a repo's stacks: /{owner}/{repo}/stacks",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p67": {
+    "title": "Draw the merge bar in the stack's preview image",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p70": {
+    "title": "Give each card tabs: description, previews, checks and threads",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  },
+  "p84": {
+    "title": "Test parsing, readiness, stacks and their output",
+    "author": {
+      "login": "nourmalaeb"
+    }
+  }
+}
