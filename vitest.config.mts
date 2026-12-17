@@ -2,6 +2,9 @@ import { defineConfig } from "vitest/config";
 
 const path = (relative: string) => new URL(relative, import.meta.url).pathname;
 
+/** Tests of something outside this repository, where one failure may be a blip. */
+const live = { testTimeout: 30_000, retry: { count: 2, delay: 5_000 } };
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -11,6 +14,15 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["tests/{unit,routes,cli}/**/*.test.{ts,tsx}"],
+    projects: [
+      {
+        extends: true,
+        test: { name: "local", include: ["tests/{unit,routes,cli}/**/*.test.{ts,tsx}"] },
+      },
+      {
+        extends: true,
+        test: { name: "contract", include: ["tests/contract/**/*.test.ts"], ...live },
+      },
+    ],
   },
 });

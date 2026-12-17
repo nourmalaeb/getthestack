@@ -1,0 +1,39 @@
+name: GitHub API contract
+
+# Checks the live GitHub API, not the code, so it runs daily rather than on
+# every pull request: only on those that change the check or what the code asks
+# GitHub for. The recorded answers can't tell when a GraphQL query is wrong.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/contract.yml
+      - lib/core/graphql.ts
+      - lib/core/readiness.ts
+      - lib/github.ts
+      - tests/contract/**
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+  deployments: read
+  issues: write
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      NO_COLOR: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm test:contract 2>&1 | tee output.txt
+        shell: bash # With pipefail, so a failure isn't lost to tee.
+      - if: failure() && github.event_name != 'pull_request'
+        run: .github/scripts/report-failure.sh "GitHub's API changed" output.txt
