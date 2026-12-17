@@ -233,7 +233,7 @@ function latestDeployments(
     byEnvironment.set(d.environment, {
       environment: d.environment,
       state: status ? (DEPLOYMENT[status.state] ?? "pending") : "pending",
-      url: (url && branchPreview(url, previews)) ?? url,
+      url: (url && branchPreview(d.environment, url, previews)) ?? url,
       deployment_url: url,
       log_url: status?.logUrl || null,
       created_at: d.createdAt,
@@ -268,17 +268,14 @@ function vercelPreviews(comments: GraphQLPull["comments"]["nodes"]) {
 }
 
 /**
- * The branch URL for a Vercel deployment's own URL, e.g.
- * getthestack-o7y3yxovf-nrmlb.vercel.app is getthestack's: the project name,
- * then the deployment's id and the team.
+ * The branch URL for a Vercel preview, or null. With several projects in a
+ * repo, Vercel names the environment after the project ("Preview – api"), and
+ * its comment may list only some of them. Plain "Preview" means there's one.
  */
-function branchPreview(url: string, previews: Map<string, string>) {
-  const host = URL.parse(url)?.hostname;
-  if (!host?.endsWith(".vercel.app")) return null;
-  for (const [name, preview] of previews) {
-    if (host.startsWith(`${name}-`)) return preview;
-  }
-  // Vercel shortens long project names in deployment URLs. With one project
-  // there's no doubt which it is.
+function branchPreview(environment: string, url: string, previews: Map<string, string>) {
+  if (!URL.parse(url)?.hostname.endsWith(".vercel.app")) return null;
+  const [kind, project] = environment.split(" – ");
+  if (kind !== "Preview") return null;
+  if (project) return previews.get(project) ?? null;
   return previews.size === 1 ? [...previews.values()][0] : null;
 }
