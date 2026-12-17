@@ -2,7 +2,13 @@ import { execFile } from "node:child_process";
 import { parseReadiness, readinessQuery, type ReadinessResponse } from "../lib/core/readiness";
 import { assertRepo } from "../lib/core/repo";
 import { pullStack } from "../lib/core/stack";
-import { GitHubError, type PullRequest, type Stack, type StackSource } from "../lib/core/types";
+import {
+  GitHubError,
+  InvalidOption,
+  type PullRequest,
+  type Stack,
+  type StackSource,
+} from "../lib/core/types";
 
 /** Pull request bodies can be long, and a stack has several. */
 const MAX_BUFFER = 64 * 1024 * 1024;
@@ -24,7 +30,7 @@ export function gh(args: string[]): Promise<string> {
     execFile("gh", args, { maxBuffer: MAX_BUFFER }, (error, stdout, stderr) => {
       if (!error) return resolve(stdout);
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-        return reject(new Error("getthestack needs the GitHub CLI (gh): https://cli.github.com"));
+        return reject(new InvalidOption("gh", "Needs the GitHub CLI (gh): https://cli.github.com"));
       }
       // gh api: "gh: Not Found (HTTP 404)"
       const status = Number(stderr.match(/\(HTTP (\d{3})\)/)?.[1] ?? 502);
