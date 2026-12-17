@@ -11,6 +11,7 @@
     "test": "vitest run --project local",
     "test:contract": "vitest run --project contract",
     "test:smoke": "vitest run --project smoke",
+    "test:browser": "next build && playwright test",
     "fixtures:record": "tsx --conditions=react-server tests/record.mts",
     "build:cli": "esbuild cli/getthestack.ts --bundle --platform=node --target=node20 --format=esm --outfile=cli/dist/getthestack.mjs --banner:js='#!/usr/bin/env node'"
   },
@@ -21,6 +22,8 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@tailwindcss/typography": "^0.5.20",
     "@types/node": "^20",

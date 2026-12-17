@@ -100,8 +100,11 @@ await loadStacks(owner, repo, { state: "all", author: owner });
 await notFound(loadStack(owner, repo, String(missing.number)));
 await notFound(loadPull(owner, repo, String(missing.number)));
 await notFound(loadBranch(owner, repo, missing.branch));
-await diagnose(owner, missing.repo);
-await diagnose(missing.owner, missing.repo);
+for (const missingIn of [owner, missing.owner]) {
+  await notFound(loadPull(missingIn, missing.repo, "1"));
+  await notFound(getStack(missingIn, missing.repo, 1));
+  await diagnose(missingIn, missing.repo);
+}
 
 // Last: an open stack doesn't stay open, and tests need one. Once it's
 // merged, what was recorded while it was open is kept. To record another,
