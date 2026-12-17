@@ -48,6 +48,9 @@ pnpm install
 pnpm dev
 ```
 
+`pnpm typecheck`, `pnpm lint` and `pnpm test` are what CI runs on every pull
+request, along with both builds.
+
 In production, set the `GITHUB_APP_*` variables instead (see `.env.example`).
 The site then mints its own short-lived installation tokens, so there's no
 personal token to expire. Without any credentials you get GitHub's
