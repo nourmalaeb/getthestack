@@ -219,7 +219,7 @@ function sumLines(pulls: PullRequest[]): Lines {
  * the sum; if it does, unrelated work landed on the base branch between this
  * stack's merges and is in the diff too.
  */
-function fitsSum(net: Lines, sum: Lines) {
+export function fitsSum(net: Lines, sum: Lines) {
   return net.additions <= sum.additions && net.deletions <= sum.deletions;
 }
 
@@ -292,10 +292,10 @@ export async function loadStackFiles(owner: string, repo: string, number: string
 }
 
 /** More than this many changed lines is a job for git, not a URL. */
-const MAX_DIFF_LINES = 100_000;
+export const MAX_DIFF_LINES = 100_000;
 
 /** Lines a unified diff adds and deletes, counting only inside its hunks. */
-function countDiff(diff: string) {
+export function countDiff(diff: string) {
   let additions = 0;
   let deletions = 0;
   let inHunk = false;
