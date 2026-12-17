@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint",
+    "test": "vitest run",
     "build:cli": "esbuild cli/getthestack.ts --bundle --platform=node --target=node20 --format=esm --outfile=cli/dist/getthestack.mjs --banner:js='#!/usr/bin/env node'"
   },
   "dependencies": {
@@ -25,7 +27,8 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.6.0"
 }
