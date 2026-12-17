@@ -1,0 +1,449 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "id": 5339259,
+      "number": 85,
+      "node_id": "PRS_kwDOUmKRFc4AUXh7",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/85",
+      "base": {
+        "ref": "main"
+      },
+      "open": true,
+      "created_at": "2026-12-17T02:54:59Z",
+      "pull_requests": [
+        {
+          "number": 83,
+          "state": "open",
+          "draft": false,
+          "merged_at": null,
+          "head": {
+            "ref": "tests/runner",
+            "sha": "4b33aed6020081ae564acebe342aab21ca83b5d3"
+          }
+        },
+        {
+          "number": 84,
+          "state": "open",
+          "draft": false,
+          "merged_at": null,
+          "head": {
+            "ref": "tests/unit",
+            "sha": "d2f84527833fba02b895fb2b9cfaa71474403f61"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5172435,
+      "number": 71,
+      "node_id": "PRS_kwDOUmKRFc4ATuzT",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/71",
+      "base": {
+        "ref": "main"
+      },
+      "open": false,
+      "created_at": "2026-12-14T23:06:36Z",
+      "pull_requests": [
+        {
+          "number": 69,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-15T13:54:55Z",
+          "head": {
+            "ref": "cards/data",
+            "sha": "647f89f2ec1ee93ad195b794f7b13f7c59f92bba"
+          }
+        },
+        {
+          "number": 70,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-15T13:54:56Z",
+          "head": {
+            "ref": "cards/tabs",
+            "sha": "3ee900795dc0aa12192efc94aef5da5148517165"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5138238,
+      "number": 61,
+      "node_id": "PRS_kwDOUmKRFc4ATmc-",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/61",
+      "base": {
+        "ref": "main"
+      },
+      "open": false,
+      "created_at": "2026-12-14T14:58:55Z",
+      "pull_requests": [
+        {
+          "number": 59,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T19:59:02Z",
+          "head": {
+            "ref": "diff/routes",
+            "sha": "04e6ae135815adc3b11ecee33b9e664af63b2903"
+          }
+        },
+        {
+          "number": 60,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T19:59:04Z",
+          "head": {
+            "ref": "diff/page",
+            "sha": "53a267014d0233f69cfa79a6b384ce70e06b70b2"
+          }
+        },
+        {
+          "number": 62,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T19:59:04Z",
+          "head": {
+            "ref": "list/stacks",
+            "sha": "32af159102b27f87b358375145ef787e8b18c5e4"
+          }
+        },
+        {
+          "number": 63,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T19:59:05Z",
+          "head": {
+            "ref": "cli/core",
+            "sha": "7ee9f0c127fc0c96f111880dd6e666f41a1b7db3"
+          }
+        },
+        {
+          "number": 64,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T19:59:06Z",
+          "head": {
+            "ref": "cli/tool",
+            "sha": "479d301fa2e757fd3ffdf6233f8f1fb50afafe44"
+          }
+        },
+        {
+          "number": 65,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T19:59:07Z",
+          "head": {
+            "ref": "list/page",
+            "sha": "e3737930352c7de5c3ecfd9b6ffb12adc35a399d"
+          }
+        },
+        {
+          "number": 67,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T19:59:08Z",
+          "head": {
+            "ref": "og/bar",
+            "sha": "142da758e6ea91d45a02670d6e20d61585500402"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5137047,
+      "number": 58,
+      "node_id": "PRS_kwDOUmKRFc4ATmKX",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/58",
+      "base": {
+        "ref": "main"
+      },
+      "open": false,
+      "created_at": "2026-12-14T14:42:03Z",
+      "pull_requests": [
+        {
+          "number": 55,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:50:16Z",
+          "head": {
+            "ref": "visual/header",
+            "sha": "c6bab8f0a7f6b06612c847592c86962babfb6850"
+          }
+        },
+        {
+          "number": 56,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:50:17Z",
+          "head": {
+            "ref": "visual/words",
+            "sha": "195f09f2f00355a3a6c83c66a82c2b297caafe7f"
+          }
+        },
+        {
+          "number": 57,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:50:18Z",
+          "head": {
+            "ref": "visual/cards",
+            "sha": "9f9a05b86509ee9df74c4dd7d45ad1e7c92a3307"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5113541,
+      "number": 51,
+      "node_id": "PRS_kwDOUmKRFc4ATgbF",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/51",
+      "base": {
+        "ref": "main"
+      },
+      "open": false,
+      "created_at": "2026-12-14T06:56:42Z",
+      "pull_requests": [
+        {
+          "number": 49,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:23:59Z",
+          "head": {
+            "ref": "ready/data",
+            "sha": "db5a30b3b516b1480a32d17909f36fe965199237"
+          }
+        },
+        {
+          "number": 50,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:24:00Z",
+          "head": {
+            "ref": "ready/threads",
+            "sha": "faa2a8d361e834b48c64051a32ccdd9307ee3757"
+          }
+        },
+        {
+          "number": 52,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:24:01Z",
+          "head": {
+            "ref": "ready/blocking",
+            "sha": "9bd34b0f79118ce950141bb25fcfaa3e528c4a68"
+          }
+        },
+        {
+          "number": 53,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:24:02Z",
+          "head": {
+            "ref": "ready/page",
+            "sha": "65a3d585eab7491a3057ec4cb08e54a57b4accee"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5101056,
+      "number": 48,
+      "node_id": "PRS_kwDOUmKRFc4ATdYA",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/48",
+      "base": {
+        "ref": "main"
+      },
+      "open": false,
+      "created_at": "2026-12-13T22:08:32Z",
+      "pull_requests": [
+        {
+          "number": 46,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:51:18Z",
+          "head": {
+            "ref": "ui/checkout-command",
+            "sha": "e0e43f863ee27af6c906ee27d84c89b754aeb1d4"
+          }
+        },
+        {
+          "number": 47,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:51:19Z",
+          "head": {
+            "ref": "ui/bookmarklet",
+            "sha": "1e502f2a63ce554678cf9f486fa694f149dbcf76"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5100998,
+      "number": 45,
+      "node_id": "PRS_kwDOUmKRFc4ATdXG",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/45",
+      "base": {
+        "ref": "main"
+      },
+      "open": false,
+      "created_at": "2026-12-13T22:05:44Z",
+      "pull_requests": [
+        {
+          "number": 36,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:39:50Z",
+          "head": {
+            "ref": "shared-serializer",
+            "sha": "aae58e79325730ca2694dc9bdf488df13f324d0f"
+          }
+        },
+        {
+          "number": 37,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:39:51Z",
+          "head": {
+            "ref": "api/error-codes",
+            "sha": "cb40e5d6ca9e18c1173fc555f449ecb9e195ec99"
+          }
+        },
+        {
+          "number": 38,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:39:52Z",
+          "head": {
+            "ref": "api/pull-endpoints",
+            "sha": "0ecb4c511f453b50244493af85b6b52e0cd96a23"
+          }
+        },
+        {
+          "number": 39,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:39:53Z",
+          "head": {
+            "ref": "api/focus",
+            "sha": "25e680d36a0b19494d31110903fc43197660ab5f"
+          }
+        },
+        {
+          "number": 40,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:39:54Z",
+          "head": {
+            "ref": "api/branch-lookup",
+            "sha": "c89eb953b466ca845b65132c8e304b38fcf07e27"
+          }
+        },
+        {
+          "number": 41,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:39:54Z",
+          "head": {
+            "ref": "api/compact-output",
+            "sha": "1709790e62429041c365c55775090f57f618453e"
+          }
+        },
+        {
+          "number": 42,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:39:55Z",
+          "head": {
+            "ref": "api/freshness",
+            "sha": "fd4abca92f5f3c6c2657cf6f03beea69c1112352"
+          }
+        },
+        {
+          "number": 43,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:39:56Z",
+          "head": {
+            "ref": "api/etag-cors",
+            "sha": "7789610b7696a73974c2405d359fdf1f52dccda4"
+          }
+        },
+        {
+          "number": 44,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T06:39:57Z",
+          "head": {
+            "ref": "api/docs",
+            "sha": "1fd8d39402c4867a6e72bcb023f8855f811f50e9"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1418112,
+      "number": 7,
+      "node_id": "PRS_kwDOUmKRFc4AFaOA",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/7",
+      "base": {
+        "ref": "main"
+      },
+      "open": false,
+      "created_at": "2026-09-24T15:22:59Z",
+      "pull_requests": [
+        {
+          "number": 2,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-09-24T16:22:30Z",
+          "head": {
+            "ref": "llm/markdown",
+            "sha": "2834add1b0ec3c1dd5cb68b9671485752b5f1f40"
+          }
+        },
+        {
+          "number": 3,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-09-24T16:22:31Z",
+          "head": {
+            "ref": "llm/alternate-link",
+            "sha": "4027a038e55a5898f17a4d55e62fcd1b733285fe"
+          }
+        },
+        {
+          "number": 4,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-09-24T16:22:32Z",
+          "head": {
+            "ref": "llm/json",
+            "sha": "658c4df0c0a4615ce1f819e72e33639a6e4d33f6"
+          }
+        },
+        {
+          "number": 5,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-09-24T16:22:33Z",
+          "head": {
+            "ref": "llm/html-order",
+            "sha": "de883357cc4100a14f3144c356cea47a498bcb90"
+          }
+        },
+        {
+          "number": 6,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-09-24T16:22:33Z",
+          "head": {
+            "ref": "llm/llms-txt",
+            "sha": "1467614e44d7947cc08169989d0037110694df2c"
+          }
+        }
+      ]
+    }
+  ]
+}

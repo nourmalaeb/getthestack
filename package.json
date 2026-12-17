@@ -9,6 +9,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint",
     "test": "vitest run",
+    "fixtures:record": "tsx --conditions=react-server tests/record.mts",
     "build:cli": "esbuild cli/getthestack.ts --bundle --platform=node --target=node20 --format=esm --outfile=cli/dist/getthestack.mjs --banner:js='#!/usr/bin/env node'"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

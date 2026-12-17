@@ -1,0 +1,106 @@
+{
+  "status": 200,
+  "body": {
+    "url": "https://api.github.com/repos/nourmalaeb/getthestack/pulls/83",
+    "id": 5878625327,
+    "node_id": "PR_kwDOUmKRFc8AAAABXmS0Lw",
+    "html_url": "https://github.com/nourmalaeb/getthestack/pull/83",
+    "number": 83,
+    "state": "open",
+    "locked": false,
+    "title": "Add a test runner, and CI on every pull request",
+    "user": {
+      "login": "nourmalaeb",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+      "html_url": "https://github.com/nourmalaeb"
+    },
+    "body": "Closes #73. First layer of the \"Phase 4: Tests\" milestone; the rest builds on it.\n\n- `pnpm test` runs Vitest. The config resolves `@/` and `server-only`, so anything outside the pages can be imported without Next.js.\n- `pnpm typecheck` runs `next typegen` and `tsc`.\n- A CI workflow on every pull request and push to `main`: typecheck, lint, tests, the CLI build and `next build`. It has read-only permissions and needs no secrets.\n- The first test covers `assertRepo` and `isValidOwner`, which guard what goes into API paths.\n\nA failing test makes `pnpm test` exit 1, which fails the check.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "body_html": "<p dir=\"auto\"><span class=\"issue-keyword tooltipped tooltipped-se\" aria-label=\"This pull request closes issue #73.\">Closes</span> <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"7013797627\" data-permission-text=\"Title is private\" data-url=\"https://github.com/nourmalaeb/getthestack/issues/73\" data-hovercard-type=\"issue\" data-hovercard-url=\"/nourmalaeb/getthestack/issues/73/hovercard\" href=\"https://github.com/nourmalaeb/getthestack/issues/73\">#73</a>. First layer of the \"Phase 4: Tests\" milestone; the rest builds on it.</p>\n<ul dir=\"auto\">\n<li><code class=\"notranslate\">pnpm test</code> runs Vitest. The config resolves <code class=\"notranslate\">@/</code> and <code class=\"notranslate\">server-only</code>, so anything outside the pages can be imported without Next.js.</li>\n<li><code class=\"notranslate\">pnpm typecheck</code> runs <code class=\"notranslate\">next typegen</code> and <code class=\"notranslate\">tsc</code>.</li>\n<li>A CI workflow on every pull request and push to <code class=\"notranslate\">main</code>: typecheck, lint, tests, the CLI build and <code class=\"notranslate\">next build</code>. It has read-only permissions and needs no secrets.</li>\n<li>The first test covers <code class=\"notranslate\">assertRepo</code> and <code class=\"notranslate\">isValidOwner</code>, which guard what goes into API paths.</li>\n</ul>\n<p dir=\"auto\">A failing test makes <code class=\"notranslate\">pnpm test</code> exit 1, which fails the check.</p>\n<p dir=\"auto\">🤖 Generated with <a href=\"https://claude.com/claude-code\" rel=\"nofollow\">Claude Code</a></p>",
+    "body_text": "Closes #73. First layer of the \"Phase 4: Tests\" milestone; the rest builds on it.\n\npnpm test runs Vitest. The config resolves @/ and server-only, so anything outside the pages can be imported without Next.js.\npnpm typecheck runs next typegen and tsc.\nA CI workflow on every pull request and push to main: typecheck, lint, tests, the CLI build and next build. It has read-only permissions and needs no secrets.\nThe first test covers assertRepo and isValidOwner, which guard what goes into API paths.\n\nA failing test makes pnpm test exit 1, which fails the check.\n🤖 Generated with Claude Code",
+    "labels": [],
+    "milestone": {
+      "id": 20552247,
+      "node_id": "MI_kwDOUmKRFc4BOZo3",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/milestones/4",
+      "html_url": "https://github.com/nourmalaeb/getthestack/milestone/4",
+      "number": 4,
+      "state": "open",
+      "title": "Phase 4: Tests",
+      "description": "A test runner and CI, unit and route tests on recorded GitHub data, and checks against live GitHub and the deployed site, so a change on GitHub's side (like the pull request's dropped stack field, #72) is caught before readers find it.",
+      "creator": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      },
+      "open_issues": 9,
+      "closed_issues": 0,
+      "created_at": "2026-12-14T23:24:09Z",
+      "updated_at": "2026-12-17T02:54:46Z",
+      "closed_at": null,
+      "due_on": null
+    },
+    "active_lock_reason": null,
+    "created_at": "2026-12-17T02:50:41Z",
+    "updated_at": "2026-12-17T02:51:07Z",
+    "closed_at": null,
+    "merged_at": null,
+    "merge_commit_sha": "64d9a32a20f94c8c801b5e48c55646dd91c986ec",
+    "assignee": null,
+    "assignees": [],
+    "requested_reviewers": [],
+    "requested_teams": [],
+    "head": {
+      "label": "nourmalaeb:tests/runner",
+      "ref": "tests/runner",
+      "repo": {
+        "full_name": "nourmalaeb/getthestack",
+        "private": false
+      },
+      "sha": "4b33aed6020081ae564acebe342aab21ca83b5d3",
+      "user": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      }
+    },
+    "base": {
+      "label": "nourmalaeb:main",
+      "ref": "main",
+      "repo": {
+        "full_name": "nourmalaeb/getthestack",
+        "private": false
+      },
+      "sha": "a12c5778e2eaa02c87ece1dd029dee05ac4b56c9",
+      "user": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      }
+    },
+    "author_association": "OWNER",
+    "auto_merge": null,
+    "stack": {
+      "base": {
+        "ref": "main",
+        "sha": "a12c5778e2eaa02c87ece1dd029dee05ac4b56c9"
+      },
+      "id": 5339259,
+      "number": 85,
+      "position": 1,
+      "size": 2
+    },
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "rebaseable": true,
+    "mergeable_state": "clean",
+    "merged_by": null,
+    "comments": 1,
+    "review_comments": 0,
+    "maintainer_can_modify": false,
+    "commits": 1,
+    "additions": 668,
+    "deletions": 1,
+    "changed_files": 6
+  }
+}

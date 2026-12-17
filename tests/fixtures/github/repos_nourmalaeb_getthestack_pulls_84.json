@@ -1,0 +1,106 @@
+{
+  "status": 200,
+  "body": {
+    "url": "https://api.github.com/repos/nourmalaeb/getthestack/pulls/84",
+    "id": 5878672816,
+    "node_id": "PR_kwDOUmKRFc8AAAABXmVtsA",
+    "html_url": "https://github.com/nourmalaeb/getthestack/pull/84",
+    "number": 84,
+    "state": "open",
+    "locked": false,
+    "title": "Test parsing, readiness, stacks and their output",
+    "user": {
+      "login": "nourmalaeb",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+      "html_url": "https://github.com/nourmalaeb"
+    },
+    "body": "Closes #74.\n\nUnit tests for `lib/core` and the other pure code, with small hand-written data (`tests/build.ts`) and no network:\n\n- **Input:** targets, repositories, and the option parsers.\n- **Readiness:** full and partial answers, errors on the optional fields only, check results and order, deployments, and Vercel's preview URLs, including the wrong-project link fixed in #82.\n- **Stacks:** blockers, focus, statuses, and finding a pull request's stack.\n- **Output:** JSON and Markdown, as snapshots and with each option.\n- **Descriptions, diffs** (line counts, the size limit, falling back to each layer's diff) and the **OG image's merge bar**, which fills exactly 120px at any height up to 250 layers.\n\nThe only change outside `tests/` is exporting a few helpers and constants from `lib/stack.ts` and `lib/og.tsx`.\n\nTo check that the tests catch mistakes, I broke the code in 13 places; a test failed each time.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "body_html": "<p dir=\"auto\"><span class=\"issue-keyword tooltipped tooltipped-se\" aria-label=\"This pull request closes issue #74.\">Closes</span> <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"7013799359\" data-permission-text=\"Title is private\" data-url=\"https://github.com/nourmalaeb/getthestack/issues/74\" data-hovercard-type=\"issue\" data-hovercard-url=\"/nourmalaeb/getthestack/issues/74/hovercard\" href=\"https://github.com/nourmalaeb/getthestack/issues/74\">#74</a>.</p>\n<p dir=\"auto\">Unit tests for <code class=\"notranslate\">lib/core</code> and the other pure code, with small hand-written data (<code class=\"notranslate\">tests/build.ts</code>) and no network:</p>\n<ul dir=\"auto\">\n<li><strong>Input:</strong> targets, repositories, and the option parsers.</li>\n<li><strong>Readiness:</strong> full and partial answers, errors on the optional fields only, check results and order, deployments, and Vercel's preview URLs, including the wrong-project link fixed in <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"7067949842\" data-permission-text=\"Title is private\" data-url=\"https://github.com/nourmalaeb/getthestack/issues/82\" data-hovercard-type=\"pull_request\" data-hovercard-url=\"/nourmalaeb/getthestack/pull/82/hovercard\" href=\"https://github.com/nourmalaeb/getthestack/pull/82\">#82</a>.</li>\n<li><strong>Stacks:</strong> blockers, focus, statuses, and finding a pull request's stack.</li>\n<li><strong>Output:</strong> JSON and Markdown, as snapshots and with each option.</li>\n<li><strong>Descriptions, diffs</strong> (line counts, the size limit, falling back to each layer's diff) and the <strong>OG image's merge bar</strong>, which fills exactly 120px at any height up to 250 layers.</li>\n</ul>\n<p dir=\"auto\">The only change outside <code class=\"notranslate\">tests/</code> is exporting a few helpers and constants from <code class=\"notranslate\">lib/stack.ts</code> and <code class=\"notranslate\">lib/og.tsx</code>.</p>\n<p dir=\"auto\">To check that the tests catch mistakes, I broke the code in 13 places; a test failed each time.</p>\n<p dir=\"auto\">🤖 Generated with <a href=\"https://claude.com/claude-code\" rel=\"nofollow\">Claude Code</a></p>",
+    "body_text": "Closes #74.\nUnit tests for lib/core and the other pure code, with small hand-written data (tests/build.ts) and no network:\n\nInput: targets, repositories, and the option parsers.\nReadiness: full and partial answers, errors on the optional fields only, check results and order, deployments, and Vercel's preview URLs, including the wrong-project link fixed in #82.\nStacks: blockers, focus, statuses, and finding a pull request's stack.\nOutput: JSON and Markdown, as snapshots and with each option.\nDescriptions, diffs (line counts, the size limit, falling back to each layer's diff) and the OG image's merge bar, which fills exactly 120px at any height up to 250 layers.\n\nThe only change outside tests/ is exporting a few helpers and constants from lib/stack.ts and lib/og.tsx.\nTo check that the tests catch mistakes, I broke the code in 13 places; a test failed each time.\n🤖 Generated with Claude Code",
+    "labels": [],
+    "milestone": {
+      "id": 20552247,
+      "node_id": "MI_kwDOUmKRFc4BOZo3",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/milestones/4",
+      "html_url": "https://github.com/nourmalaeb/getthestack/milestone/4",
+      "number": 4,
+      "state": "open",
+      "title": "Phase 4: Tests",
+      "description": "A test runner and CI, unit and route tests on recorded GitHub data, and checks against live GitHub and the deployed site, so a change on GitHub's side (like the pull request's dropped stack field, #72) is caught before readers find it.",
+      "creator": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      },
+      "open_issues": 9,
+      "closed_issues": 0,
+      "created_at": "2026-12-14T23:24:09Z",
+      "updated_at": "2026-12-17T02:54:46Z",
+      "closed_at": null,
+      "due_on": null
+    },
+    "active_lock_reason": null,
+    "created_at": "2026-12-17T02:54:45Z",
+    "updated_at": "2026-12-17T02:55:13Z",
+    "closed_at": null,
+    "merged_at": null,
+    "merge_commit_sha": "534e851aa3dec001b1feff034f46741dae9fe1d7",
+    "assignee": null,
+    "assignees": [],
+    "requested_reviewers": [],
+    "requested_teams": [],
+    "head": {
+      "label": "nourmalaeb:tests/unit",
+      "ref": "tests/unit",
+      "repo": {
+        "full_name": "nourmalaeb/getthestack",
+        "private": false
+      },
+      "sha": "d2f84527833fba02b895fb2b9cfaa71474403f61",
+      "user": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      }
+    },
+    "base": {
+      "label": "nourmalaeb:tests/runner",
+      "ref": "tests/runner",
+      "repo": {
+        "full_name": "nourmalaeb/getthestack",
+        "private": false
+      },
+      "sha": "4b33aed6020081ae564acebe342aab21ca83b5d3",
+      "user": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      }
+    },
+    "author_association": "OWNER",
+    "auto_merge": null,
+    "stack": {
+      "base": {
+        "ref": "main",
+        "sha": "a12c5778e2eaa02c87ece1dd029dee05ac4b56c9"
+      },
+      "id": 5339259,
+      "number": 85,
+      "position": 2,
+      "size": 2
+    },
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "rebaseable": true,
+    "mergeable_state": "clean",
+    "merged_by": null,
+    "comments": 1,
+    "review_comments": 0,
+    "maintainer_can_modify": false,
+    "commits": 1,
+    "additions": 1432,
+    "deletions": 6,
+    "changed_files": 12
+  }
+}
