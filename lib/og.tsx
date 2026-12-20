@@ -201,8 +201,8 @@ export function stackImage(
 }
 
 /** The merge bar's width at most, so the header stays on one line. */
-const BAR_WIDTH = 120;
-const BAR_GAP = 2;
+export const BAR_WIDTH = 120;
+export const BAR_GAP = 2;
 
 /**
  * One segment per layer, the whole stack even when the rows below are cut
@@ -228,7 +228,7 @@ function MergeBar({ pulls }: { pulls: PullRequest[] }) {
 }
 
 /** MergeBar's runs, filling BAR_WIDTH exactly. */
-function runs(pulls: PullRequest[]): { status: Status; width: number }[] {
+export function runs(pulls: PullRequest[]): { status: Status; width: number }[] {
   const MIN = 4;
   type Group = { status: Status; layers: number };
   let groups: Group[] = [];
