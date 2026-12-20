@@ -1,0 +1,90 @@
+{
+  "status": 200,
+  "body": {
+    "url": "https://api.github.com/repos/nourmalaeb/getthestack/pulls/57",
+    "id": 5823786037,
+    "node_id": "PR_kwDOUmKRFc8AAAABWx_sNQ",
+    "html_url": "https://github.com/nourmalaeb/getthestack/pull/57",
+    "number": 57,
+    "state": "closed",
+    "locked": false,
+    "title": "Put each layer's merge state on its meta row",
+    "user": {
+      "login": "nourmalaeb",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+      "html_url": "https://github.com/nourmalaeb"
+    },
+    "body": "Last of the #54 stack, on the words PR: the cards. Closes #54.\n\n- CI, review, open threads and the Conflicts and Needs rebase pills join the meta row (author, size, comments). An open layer loses a row.\n- The Conversation and Files changed buttons are gone: the title links to the pull request, and the line counts (+89 −1) link to its diff.\n- The **Top of stack** pill is gone: the gradient bar and the coloured position number already mark the top, and screen readers hear \"(top)\" with the position.\n- Green text goes from green-600 (3.2:1 on white, under WCAG AA's 4.5:1) to green-700 (4.9:1): Open, the added-lines count and the checklist ticks. Every other text colour pair on the page passes.\n\nChecked with made-up worst-case data too: 12 layers, 7-digit line counts, long titles, usernames and branch names, CJK text.\n\nScreenshots: https://claude.ai/artifact/9FiSJeH7r9ZZ9Uua2xHnxK\n\n**Not done from the critique:** \"Description\" stays on its own row. Moving it into the meta row means giving up `<details>`, which works without JavaScript, for something more fragile.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n",
+    "body_html": "<p dir=\"auto\">Last of the <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"7002474978\" data-permission-text=\"Title is private\" data-url=\"https://github.com/nourmalaeb/getthestack/issues/54\" data-hovercard-type=\"issue\" data-hovercard-url=\"/nourmalaeb/getthestack/issues/54/hovercard\" href=\"https://github.com/nourmalaeb/getthestack/issues/54\">#54</a> stack, on the words PR: the cards. <span class=\"issue-keyword tooltipped tooltipped-se\" aria-label=\"This pull request closes issue #54.\">Closes</span> <a class=\"issue-link js-issue-link\" data-error-text=\"Failed to load title\" data-id=\"7002474978\" data-permission-text=\"Title is private\" data-url=\"https://github.com/nourmalaeb/getthestack/issues/54\" data-hovercard-type=\"issue\" data-hovercard-url=\"/nourmalaeb/getthestack/issues/54/hovercard\" href=\"https://github.com/nourmalaeb/getthestack/issues/54\">#54</a>.</p>\n<ul dir=\"auto\">\n<li>CI, review, open threads and the Conflicts and Needs rebase pills join the meta row (author, size, comments). An open layer loses a row.</li>\n<li>The Conversation and Files changed buttons are gone: the title links to the pull request, and the line counts (+89 −1) link to its diff.</li>\n<li>The <strong>Top of stack</strong> pill is gone: the gradient bar and the coloured position number already mark the top, and screen readers hear \"(top)\" with the position.</li>\n<li>Green text goes from green-600 (3.2:1 on white, under WCAG AA's 4.5:1) to green-700 (4.9:1): Open, the added-lines count and the checklist ticks. Every other text colour pair on the page passes.</li>\n</ul>\n<p dir=\"auto\">Checked with made-up worst-case data too: 12 layers, 7-digit line counts, long titles, usernames and branch names, CJK text.</p>\n<p dir=\"auto\">Screenshots: <a href=\"https://claude.ai/artifact/9FiSJeH7r9ZZ9Uua2xHnxK\" rel=\"nofollow\">https://claude.ai/artifact/9FiSJeH7r9ZZ9Uua2xHnxK</a></p>\n<p dir=\"auto\"><strong>Not done from the critique:</strong> \"Description\" stays on its own row. Moving it into the meta row means giving up <code class=\"notranslate\">&lt;details&gt;</code>, which works without JavaScript, for something more fragile.</p>\n<p dir=\"auto\">🤖 Generated with <a href=\"https://claude.com/claude-code\" rel=\"nofollow\">Claude Code</a></p>",
+    "body_text": "Last of the #54 stack, on the words PR: the cards. Closes #54.\n\nCI, review, open threads and the Conflicts and Needs rebase pills join the meta row (author, size, comments). An open layer loses a row.\nThe Conversation and Files changed buttons are gone: the title links to the pull request, and the line counts (+89 −1) link to its diff.\nThe Top of stack pill is gone: the gradient bar and the coloured position number already mark the top, and screen readers hear \"(top)\" with the position.\nGreen text goes from green-600 (3.2:1 on white, under WCAG AA's 4.5:1) to green-700 (4.9:1): Open, the added-lines count and the checklist ticks. Every other text colour pair on the page passes.\n\nChecked with made-up worst-case data too: 12 layers, 7-digit line counts, long titles, usernames and branch names, CJK text.\nScreenshots: https://claude.ai/artifact/9FiSJeH7r9ZZ9Uua2xHnxK\nNot done from the critique: \"Description\" stays on its own row. Moving it into the meta row means giving up <details>, which works without JavaScript, for something more fragile.\n🤖 Generated with Claude Code",
+    "labels": [],
+    "milestone": null,
+    "active_lock_reason": null,
+    "created_at": "2026-12-14T14:41:58Z",
+    "updated_at": "2026-12-14T14:50:21Z",
+    "closed_at": "2026-12-14T14:50:18Z",
+    "merged_at": "2026-12-14T14:50:18Z",
+    "merge_commit_sha": "99466c794f9247549136df6b937ac827192323f7",
+    "assignee": null,
+    "assignees": [],
+    "requested_reviewers": [],
+    "requested_teams": [],
+    "head": {
+      "label": "nourmalaeb:visual/cards",
+      "ref": "visual/cards",
+      "repo": {
+        "full_name": "nourmalaeb/getthestack",
+        "private": false
+      },
+      "sha": "9f9a05b86509ee9df74c4dd7d45ad1e7c92a3307",
+      "user": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      }
+    },
+    "base": {
+      "label": "nourmalaeb:visual/words",
+      "ref": "visual/words",
+      "repo": {
+        "full_name": "nourmalaeb/getthestack",
+        "private": false
+      },
+      "sha": "195f09f2f00355a3a6c83c66a82c2b297caafe7f",
+      "user": {
+        "login": "nourmalaeb",
+        "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+        "html_url": "https://github.com/nourmalaeb"
+      }
+    },
+    "author_association": "OWNER",
+    "auto_merge": null,
+    "stack": {
+      "base": {
+        "ref": "main",
+        "sha": null
+      },
+      "id": 5137047,
+      "number": 58,
+      "position": 3,
+      "size": 3
+    },
+    "draft": false,
+    "merged": true,
+    "mergeable": false,
+    "rebaseable": false,
+    "mergeable_state": "dirty",
+    "merged_by": {
+      "login": "nourmalaeb",
+      "avatar_url": "https://avatars.githubusercontent.com/u/2767880?v=4",
+      "html_url": "https://github.com/nourmalaeb"
+    },
+    "comments": 1,
+    "review_comments": 0,
+    "maintainer_can_modify": false,
+    "commits": 3,
+    "additions": 21,
+    "deletions": 38,
+    "changed_files": 2
+  }
+}

@@ -49,7 +49,9 @@ pnpm dev
 ```
 
 `pnpm typecheck`, `pnpm lint` and `pnpm test` are what CI runs on every pull
-request, along with both builds.
+request, along with both builds. Tests never reach GitHub: they use answers
+recorded in `tests/fixtures`, which `GITHUB_TOKEN=$(gh auth token) pnpm
+fixtures:record` records again.
 
 In production, set the `GITHUB_APP_*` variables instead (see `.env.example`).
 The site then mints its own short-lived installation tokens, so there's no

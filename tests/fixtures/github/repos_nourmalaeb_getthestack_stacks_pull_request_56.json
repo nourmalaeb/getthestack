@@ -1,0 +1,48 @@
+{
+  "status": 200,
+  "body": [
+    {
+      "id": 5137047,
+      "number": 58,
+      "node_id": "PRS_kwDOUmKRFc4ATmKX",
+      "url": "https://api.github.com/repos/nourmalaeb/getthestack/stacks/58",
+      "base": {
+        "ref": "main"
+      },
+      "open": false,
+      "created_at": "2026-12-14T14:42:03Z",
+      "pull_requests": [
+        {
+          "number": 55,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:50:16Z",
+          "head": {
+            "ref": "visual/header",
+            "sha": "c6bab8f0a7f6b06612c847592c86962babfb6850"
+          }
+        },
+        {
+          "number": 56,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:50:17Z",
+          "head": {
+            "ref": "visual/words",
+            "sha": "195f09f2f00355a3a6c83c66a82c2b297caafe7f"
+          }
+        },
+        {
+          "number": 57,
+          "state": "closed",
+          "draft": false,
+          "merged_at": "2026-12-14T14:50:18Z",
+          "head": {
+            "ref": "visual/cards",
+            "sha": "9f9a05b86509ee9df74c4dd7d45ad1e7c92a3307"
+          }
+        }
+      ]
+    }
+  ]
+}

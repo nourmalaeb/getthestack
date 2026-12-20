@@ -39,7 +39,7 @@ type Options = {
  * The most diff we serve. GitHub will send a 100 MB compare; past this it's
  * a job for git, and it would only sit in memory.
  */
-const MAX_DIFF_BYTES = 10 * 1024 * 1024;
+export const MAX_DIFF_BYTES = 10 * 1024 * 1024;
 
 /**
  * A successful GitHub API response, unread, and when GitHub sent it.
