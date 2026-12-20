@@ -23,6 +23,7 @@ import {
 } from "@/lib/stack";
 import { type CardTab, CardTabs } from "./card-tabs";
 import { CopyButton } from "./copy-button";
+import { Description } from "./description";
 import { Freshness } from "./freshness";
 import {
   LinesChanged,
@@ -418,13 +419,7 @@ function PullTabs({ pr }: { pr: PullRequest }) {
     tabs.push({
       id: "description",
       label: "Description",
-      panel: (
-        <div
-          className="prose prose-sm prose-neutral dark:prose-invert max-w-none [&_.task-list-item]:list-none [&_.task-list-item-checkbox]:mr-1.5"
-          // Already sanitized by GitHub's markdown renderer.
-          dangerouslySetInnerHTML={{ __html: pr.body_html }}
-        />
-      ),
+      panel: <Description html={pr.body_html} />,
     });
   }
   if (state?.deployments.length) {

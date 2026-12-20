@@ -53,6 +53,12 @@ request, along with both builds. Tests never reach GitHub: they use answers
 recorded in `tests/fixtures`, which `GITHUB_TOKEN=$(gh auth token) pnpm
 fixtures:record` records again.
 
+`pnpm test:browser` builds the site and tests its pages in Chromium (install it
+once with `pnpm exec playwright install --only-shell chromium`). Two more run on
+a schedule rather than on pull requests: `pnpm test:contract` checks that
+GitHub's live API still gives what the site reads, and `pnpm test:smoke` checks
+the production site.
+
 In production, set the `GITHUB_APP_*` variables instead (see `.env.example`).
 The site then mints its own short-lived installation tokens, so there's no
 personal token to expire. Without any credentials you get GitHub's
