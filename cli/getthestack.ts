@@ -117,7 +117,9 @@ async function resolve(input: string | undefined, repoFlag: string | undefined):
 async function currentRepo() {
   try {
     return (await gh(["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"])).trim();
-  } catch {
+  } catch (e) {
+    // Anything else, such as gh not being logged in, is for gh to explain.
+    if (!(e instanceof GhError && /not a git repository|git remotes/.test(e.message))) throw e;
     throw new InvalidOption("repo", "Not in a GitHub repository: give a URL or --repo owner/repo");
   }
 }
