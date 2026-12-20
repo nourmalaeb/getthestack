@@ -10,6 +10,7 @@
     "lint": "eslint",
     "test": "vitest run --project local",
     "test:contract": "vitest run --project contract",
+    "test:smoke": "vitest run --project smoke",
     "fixtures:record": "tsx --conditions=react-server tests/record.mts",
     "build:cli": "esbuild cli/getthestack.ts --bundle --platform=node --target=node20 --format=esm --outfile=cli/dist/getthestack.mjs --banner:js='#!/usr/bin/env node'"
   },
